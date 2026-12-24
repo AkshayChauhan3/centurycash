@@ -12,3 +12,6 @@ __pycache__/
 
 !.env.example
 .local-data/
+
+test-results/
+playwright-report/

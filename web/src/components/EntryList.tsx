@@ -1,0 +1,141 @@
+import { ArrowDownLeft, ArrowUpRight, Lock } from 'lucide-react'
+import type { Account, Entry } from '../api'
+import { formatDay } from '../format'
+import { useI18n } from '../i18n'
+import { SpeakButton } from './SpeakButton'
+import { Money } from './ui'
+
+type Props = {
+  entries: Entry[]
+  accounts: Account[]
+  accountName: (id: string) => string
+  /** Given for the admin, who sees entries of several people. */
+  userName?: (id: string) => string
+  savedId: string | null
+  /** The heading level of each day, one below the heading above the list. */
+  dayHeading: 'h2' | 'h3'
+  onOpen: (entry: Entry) => void
+}
+
+/** The ledger: entries by day, with cash in and cash out in their own columns when there is room. */
+export function EntryList({
+  entries,
+  accounts,
+  accountName,
+  userName,
+  savedId,
+  dayHeading: DayHeading,
+  onOpen,
+}: Props) {
+  const { t, language } = useI18n()
+  const days = new Map<string, Entry[]>()
+  for (const entry of entries) days.set(entry.date, [...(days.get(entry.date) ?? []), entry])
+
+  return (
+    <div className="flex flex-col gap-5">
+      {[...days].map(([day, rows]) => (
+        <section key={day}>
+          <DayHeading className="mb-2 text-sm font-semibold text-muted">{formatDay(day, language)}</DayHeading>
+          <ul className="panel divide-y divide-line overflow-hidden">
+            {rows.map((entry) => {
+              const isIn = entry.type === 'in'
+              const Arrow = isIn ? ArrowDownLeft : ArrowUpRight
+              const until = accounts.find((row) => row.id === entry.account_id)?.locked_through
+              return (
+                <li
+                  key={entry.id}
+                  className={`grid grid-cols-[minmax(0,1fr)_auto] items-center pe-1 ${
+                    entry.id === savedId ? 'just-saved' : ''
+                  }`}
+                >
+                  <button
+                    type="button"
+                    className="flex min-h-16 items-center gap-3 py-2 ps-3 pe-1 text-start -outline-offset-2 hover:bg-page"
+                    onClick={() => onOpen(entry)}
+                  >
+                    <span
+                      className={`grid size-9 shrink-0 place-items-center rounded-full ${
+                        isIn ? 'bg-in-soft text-in' : 'bg-out-soft text-out'
+                      }`}
+                    >
+                      <Arrow size={20} aria-hidden />
+                    </span>
+                    <span className="min-w-0 grow">
+                      <span
+                        className={`line-clamp-2 wrap-anywhere ${entry.note ? 'font-medium' : 'text-muted'}`}
+                      >
+                        {entry.note || t('entry.no_note')}
+                      </span>
+                      <span className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
+                        <span className="wrap-anywhere">{accountName(entry.account_id)}</span>
+                        {userName && <span className="wrap-anywhere">{userName(entry.user_id)}</span>}
+                        {until && entry.date <= until && (
+                          <span className="inline-flex items-center gap-1">
+                            <Lock size={14} aria-hidden />
+                            {t('entry.locked')}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-end lg:grid lg:w-72 lg:grid-cols-2">
+                      <span className={isIn ? '' : 'lg:col-start-2'}>
+                        <span className="sr-only">{t(isIn ? 'cash_in' : 'cash_out')} </span>
+                        <Money
+                          paise={entry.amount_paise}
+                          className={`text-lg font-semibold ${isIn ? 'text-in' : 'text-out'}`}
+                        />
+                      </span>
+                    </span>
+                  </button>
+                  <SpeakButton entryId={entry.id} />
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+/** The two actions this app exists for. */
+export function AddButtons({ onAdd, large }: { onAdd: (type: 'in' | 'out') => void; large?: boolean }) {
+  const { t } = useI18n()
+  const size = large ? 'min-h-20 flex-col gap-1 text-lg sm:flex-row sm:gap-2' : ''
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <button type="button" className={`btn btn-in ${size}`} onClick={() => onAdd('in')}>
+        <ArrowDownLeft size={large ? 26 : 20} aria-hidden />
+        {t('cash_in')}
+      </button>
+      <button type="button" className={`btn btn-out ${size}`} onClick={() => onAdd('out')}>
+        <ArrowUpRight size={large ? 26 : 20} aria-hidden />
+        {t('cash_out')}
+      </button>
+    </div>
+  )
+}
+
+export function TotalsRow({ inPaise, outPaise }: { inPaise: number; outPaise: number }) {
+  const { t } = useI18n()
+  return (
+    <dl className="flex flex-wrap gap-x-8 gap-y-3">
+      {(
+        [
+          ['cash_in', inPaise, 'text-in', ArrowDownLeft],
+          ['cash_out', outPaise, 'text-out', ArrowUpRight],
+        ] as const
+      ).map(([label, paise, color, Arrow]) => (
+        <div key={label}>
+          <dt className="flex items-center gap-1 text-muted">
+            <Arrow size={16} className={color} aria-hidden />
+            {t(label)}
+          </dt>
+          <dd>
+            <Money paise={paise} className={`text-2xl font-semibold ${color}`} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}

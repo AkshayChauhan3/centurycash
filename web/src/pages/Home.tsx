@@ -1,0 +1,71 @@
+import { Link } from 'react-router'
+import { query, type Totals } from '../api'
+import { AddButtons, TotalsRow } from '../components/EntryList'
+import { Balance, Empty, Waiting } from '../components/ui'
+import { periodRange } from '../format'
+import { useI18n } from '../i18n'
+import { useMe } from '../session'
+import { useData } from '../useData'
+import { NoAccount, useEntries } from './Entries'
+
+export function HomePage() {
+  const { t } = useI18n()
+  const me = useMe()
+  const totals = useData<Totals>(`/entries/totals${query(periodRange('month'))}`)
+  const view = useEntries('/entries?limit=5', 'h3', totals.reload)
+  const balances = view.accounts?.filter((row) => row.balance_paise !== undefined) ?? []
+
+  if (view.error !== null || !view.entries || !view.accounts) {
+    return (
+      <>
+        <h1 className="text-2xl font-semibold">{me.name}</h1>
+        <Waiting error={view.error} retry={view.reload} />
+      </>
+    )
+  }
+  return (
+    <>
+      <h1 className="text-2xl font-semibold wrap-anywhere">{me.name}</h1>
+      {view.accounts.length > 0 && <AddButtons onAdd={view.add} large />}
+
+      {totals.data && (
+        <section className="panel flex flex-col gap-3 p-4">
+          <h2 className="font-semibold">{t('period.month')}</h2>
+          <TotalsRow inPaise={totals.data.in_paise} outPaise={totals.data.out_paise} />
+        </section>
+      )}
+      {balances.length > 0 && (
+        <section className="panel p-4">
+          <h2 className="font-semibold">{t('balance')}</h2>
+          <ul className="divide-y divide-line">
+            {balances.map((row) => (
+              <li key={row.id} className="flex items-start justify-between gap-4 py-3 last:pb-0">
+                <span className="min-w-0 wrap-anywhere">{row.name}</span>
+                <span className="shrink-0 text-end">
+                  <Balance paise={row.balance_paise!} className="text-lg font-semibold" />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">{t('dash.recent')}</h2>
+        {view.entries.length ? (
+          <>
+            {view.list}
+            <Link to="/entries" className="btn btn-quiet self-center">
+              {t('dash.see_all')}
+            </Link>
+          </>
+        ) : view.accounts.length ? (
+          <Empty title={t('entry.none')} hint={t('entry.none_hint')} />
+        ) : (
+          <NoAccount />
+        )}
+      </section>
+      {view.sheet}
+    </>
+  )
+}

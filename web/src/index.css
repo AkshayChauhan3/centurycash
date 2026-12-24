@@ -1,1 +1,171 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+
+/* Anek draws Latin, Devanagari and Gujarati as one family. */
+@theme {
+  --font-sans: 'Anek Latin Variable', 'Anek Gujarati Variable', 'Anek Devanagari Variable',
+    system-ui, sans-serif;
+  --color-*: initial;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-fill: var(--on-fill);
+  --color-in: var(--in);
+  --color-in-soft: var(--in-soft);
+  --color-out: var(--out);
+  --color-out-soft: var(--out-soft);
+}
+
+:root {
+  color-scheme: light dark;
+  --page: #f3f5f9;
+  --surface: #ffffff;
+  --sunken: #e9ecf3;
+  --line: #dde2ec;
+  --control: #7d879d;
+  --ink: #181d2e;
+  --muted: #565f78;
+  --accent: #2a3a8c;
+  --accent-text: #2a3a8c;
+  --accent-soft: #eaedfb;
+  --on-fill: #ffffff;
+  --in: #0b7a53;
+  --in-soft: #e0f3ea;
+  --out: #c4331b;
+  --out-soft: #fceae6;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #10131c;
+    --surface: #171b26;
+    --sunken: #222838;
+    --line: #2b3244;
+    --control: #77829c;
+    --ink: #eceff7;
+    --muted: #a5aec4;
+    --accent: #a9b6f5;
+    --accent-text: #b5c0f8;
+    --accent-soft: #262f55;
+    --on-fill: #10131c;
+    --in: #35a67c;
+    --in-soft: #16332a;
+    --out: #e06a45;
+    --out-soft: #3d231c;
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-page font-sans text-ink antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+  }
+  main:focus-visible {
+    outline: none; /* Only receives focus from code, after a page change. */
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-center font-semibold;
+    transition: scale 150ms ease-out, background-color 150ms ease-out;
+    &:not(:disabled):active {
+      scale: 0.96;
+    }
+    &:disabled {
+      opacity: 0.55;
+    }
+    & svg {
+      flex-shrink: 0;
+    }
+  }
+  .btn-main {
+    @apply bg-accent text-on-fill;
+  }
+  .btn-in {
+    @apply bg-in text-on-fill;
+  }
+  .btn-out {
+    @apply bg-out text-on-fill;
+  }
+  .btn-quiet {
+    @apply bg-sunken text-ink;
+  }
+  .btn-icon {
+    @apply px-0;
+    min-width: 2.75rem;
+  }
+  .input {
+    @apply min-h-11 w-full min-w-0 rounded-lg border border-control bg-surface px-3 py-2 text-base text-ink;
+    &[aria-invalid='true'] {
+      @apply border-out;
+    }
+  }
+  .panel {
+    @apply rounded-xl bg-surface;
+  }
+}
+
+/* A form sheet: rises from the bottom on a phone, settles in the middle on a computer. */
+.sheet {
+  @apply m-0 mt-auto w-full max-w-none rounded-t-2xl bg-surface p-0 text-ink;
+  max-height: 92dvh;
+  opacity: 0;
+  transition: opacity 200ms ease-out, translate 200ms ease-out, overlay 200ms allow-discrete,
+    display 200ms allow-discrete;
+  &::backdrop {
+    background: rgb(10 13 24 / 0.5);
+    opacity: 0;
+    transition: opacity 200ms ease-out, overlay 200ms allow-discrete, display 200ms allow-discrete;
+  }
+  &[open],
+  &[open]::backdrop {
+    opacity: 1;
+  }
+  @starting-style {
+    &[open],
+    &[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}
+@media (min-width: 40rem) {
+  .sheet {
+    @apply m-auto max-w-lg rounded-2xl;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet {
+    translate: 0 2rem;
+    &[open] {
+      translate: 0 0;
+      transition-duration: 350ms;
+      transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+    }
+    @starting-style {
+      &[open] {
+        translate: 0 4rem;
+      }
+    }
+  }
+}
+
+/* The mark beside a just-saved entry fades away. */
+.just-saved {
+  animation: just-saved 1.6s ease-out;
+}
+@keyframes just-saved {
+  from {
+    background-color: var(--accent-soft);
+  }
+}
