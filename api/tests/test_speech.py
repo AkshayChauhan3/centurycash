@@ -12,7 +12,7 @@ from app import speech  # noqa: E402
 def test_note_uses_its_own_script():  # E26
     entry = {"type": "out", "amount_paise": 50050, "note": "ચા નાસ્તો"}
     assert speech.sentences(entry, "hi") == [
-        ("hi", "नकद खर्च, 500 रुपये 50 पैसे."),
+        ("hi", "डेबिट, 500 रुपये 50 पैसे."),
         ("gu", "ચા નાસ્તો"),
     ]
     assert speech.note_language("मिठाई and tea मिठाई", "gu") == "hi"

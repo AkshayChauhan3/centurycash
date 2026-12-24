@@ -6,9 +6,9 @@ import type { Language } from './i18n'
 export type Spoken = Pick<EntryContent, 'type' | 'amount_paise' | 'note'>
 
 const KINDS = {
-  en: { in: 'Cash in', out: 'Cash out' },
-  hi: { in: 'नकद जमा', out: 'नकद खर्च' },
-  gu: { in: 'રોકડ આવક', out: 'રોકડ જાવક' },
+  en: { in: 'Credit', out: 'Debit' },
+  hi: { in: 'क्रेडिट', out: 'डेबिट' },
+  gu: { in: 'ક્રેડિટ', out: 'ડેબિટ' },
 }
 const RUPEES = { en: 'rupees', hi: 'रुपये', gu: 'રૂપિયા' }
 const PAISE = { en: 'paise', hi: 'पैसे', gu: 'પૈસા' }

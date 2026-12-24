@@ -70,11 +70,11 @@ test('from the first account to a locked hisab', async ({ browser }) => {
     await inspect(admin, 'users')
   })
 
-  await test.step('user adds cash out; a lost answer and a retry save it once', async () => {
+  await test.step('user adds debit; a lost answer and a retry save it once', async () => {
     await login(phone, 'ramesh', '123456')
     await expect(phone.getByText('No entries yet')).toBeVisible()
     await expect(phone.getByRole('heading', { name: 'Balance' })).toHaveCount(0)
-    await phone.getByRole('button', { name: 'Cash out' }).click()
+    await phone.getByRole('button', { name: 'Debit' }).click()
     await sheet(phone).getByLabel('Amount').fill('0')
     await sheet(phone).getByRole('button', { name: 'Save' }).click()
     await expect(sheet(phone).getByText('Enter an amount above 0')).toBeVisible()
@@ -113,7 +113,7 @@ test('from the first account to a locked hisab', async ({ browser }) => {
     await sheet(admin).getByRole('button', { name: 'Save' }).click()
     await expect(admin.getByRole('status').filter({ hasText: 'Entries: 1' })).toContainText('₹650')
     await admin.getByRole('button', { name: /ચા નાસ્તો/ }).click()
-    await expect(sheet(admin).getByText('Before: Cash out ₹500')).toBeVisible()
+    await expect(sheet(admin).getByText('Before: Debit ₹500')).toBeVisible()
     await inspect(admin, 'entry-history')
     await admin.keyboard.press('Escape')
     await expect(sheet(admin)).toHaveCount(0)
@@ -128,7 +128,7 @@ test('from the first account to a locked hisab', async ({ browser }) => {
   })
 
   await test.step('dashboard and filters', async () => {
-    await admin.getByRole('button', { name: 'Cash in' }).click()
+    await admin.getByRole('button', { name: 'Credit' }).click()
     await sheet(admin).getByLabel('Amount').fill('125000')
     await sheet(admin).getByLabel('Note').fill('Counter sales')
     await sheet(admin).getByRole('button', { name: 'Save' }).click()
@@ -168,7 +168,7 @@ test('from the first account to a locked hisab', async ({ browser }) => {
     await inspect(admin, 'entry-locked')
 
     await phone.reload()
-    await phone.getByRole('button', { name: 'Cash in' }).click()
+    await phone.getByRole('button', { name: 'Credit' }).click()
     await sheet(phone).getByLabel('Amount').fill('10')
     await sheet(phone).getByRole('button', { name: 'Save' }).click()
     await expect(sheet(phone).getByRole('alert')).toContainText('locked up to')
@@ -205,7 +205,7 @@ test('languages change at once and stay after a new login', async ({ page }) => 
   await expect(add).toBeFocused()
 
   await go(page, 'સેટિંગ')
-  await page.getByRole('button', { name: 'લૉગ આઉટ' }).click()
+  await page.getByRole('main').getByRole('button', { name: 'લૉગ આઉટ' }).click()
   await expect(page.getByLabel('યુઝરનેમ')).toBeVisible() // Logout has finished.
   await page.evaluate(() => localStorage.clear())
   await login(page, ADMIN.username, ADMIN.password)
@@ -226,7 +226,7 @@ test('a total below zero stays readable', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'CenturyCash' })).toBeVisible()
   await inspect(page, 'phone-320-login')
   await login(page, ADMIN.username, ADMIN.password)
-  await page.getByRole('navigation').getByRole('link').nth(4).click()
+  await page.getByRole('navigation').getByRole('link').nth(5).click()
   await page.getByRole('group').first().getByText('English').click()
   await go(page, 'Accounts')
   await page.getByRole('button', { name: 'Add account' }).click()
@@ -234,7 +234,7 @@ test('a total below zero stays readable', async ({ page }) => {
   await sheet(page).getByRole('button', { name: 'Save' }).click()
   await expect(sheet(page)).toHaveCount(0)
   await go(page, 'Dashboard')
-  await page.getByRole('button', { name: 'Cash out', exact: true }).click()
+  await page.getByRole('button', { name: 'Debit', exact: true }).click()
   await sheet(page).getByLabel('Amount').fill('999999999')
   await sheet(page).getByLabel('Account', { exact: true }).selectOption('Below')
   await sheet(page).getByRole('button', { name: 'Save' }).click()

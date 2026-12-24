@@ -1,4 +1,13 @@
-import { ChartColumn, House, NotebookText, Settings, Users, Wallet } from 'lucide-react'
+import {
+  ChartColumn,
+  FileSpreadsheet,
+  House,
+  LogOut,
+  NotebookText,
+  Settings,
+  Users,
+  Wallet,
+} from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
 import { ToastProvider, Waiting } from './components/ui'
@@ -6,6 +15,7 @@ import { I18nProvider, type Key, useI18n } from './i18n'
 import { AccountsPage } from './pages/Accounts'
 import { DashboardPage } from './pages/Dashboard'
 import { EntriesPage } from './pages/Entries'
+import { ExpenseReportPage } from './pages/ExpenseReport'
 import { HomePage } from './pages/Home'
 import { LoginPage } from './pages/Login'
 import { SettingsPage } from './pages/Settings'
@@ -18,6 +28,7 @@ type Item = [path: string, label: Key, icon: typeof House]
 const adminItems: Item[] = [
   ['/', 'nav.dashboard', ChartColumn],
   ['/entries', 'nav.entries', NotebookText],
+  ['/reports', 'nav.report', FileSpreadsheet],
   ['/accounts', 'nav.accounts', Wallet],
   ['/users', 'nav.users', Users],
   ['/settings', 'nav.settings', Settings],
@@ -25,11 +36,13 @@ const adminItems: Item[] = [
 const userItems: Item[] = [
   ['/', 'nav.home', House],
   ['/entries', 'nav.my_entries', NotebookText],
+  ['/reports', 'nav.report', FileSpreadsheet],
   ['/settings', 'nav.settings', Settings],
 ]
 
 function Layout() {
   const { t } = useI18n()
+  const { logout } = useSession()
   const items = useMe().role === 'admin' ? adminItems : userItems
   const { pathname } = useLocation()
   const main = useRef<HTMLElement>(null)
@@ -49,14 +62,24 @@ function Layout() {
   }, [pathname])
 
   return (
-    <div className="md:grid md:grid-cols-[14rem_minmax(0,1fr)]">
+    <div className="md:grid md:grid-cols-[14rem_minmax(0,1fr)] print:block">
       <a
         href="#main"
-        className="btn btn-main fixed top-2 z-30 -translate-y-20 focus:translate-y-0 md:start-2"
+        className="btn btn-main fixed top-2 z-30 -translate-y-20 focus:translate-y-0 md:start-2 print:hidden"
       >
         {t('skip')}
       </a>
-      <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:h-dvh md:border-e md:border-t-0 md:p-4">
+      <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2 md:hidden print:hidden">
+        <p className="flex min-w-0 items-center gap-2 text-lg font-semibold">
+          <img src="/favicon.svg" alt="" className="size-8 shrink-0 rounded-lg" />
+          <span className="truncate">{t('app')}</span>
+        </p>
+        <button type="button" className="btn btn-quiet shrink-0 px-3 text-sm" onClick={logout}>
+          <LogOut size={18} aria-hidden />
+          {t('logout')}
+        </button>
+      </header>
+      <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-e md:border-t-0 md:p-4 print:hidden">
         <p className="mb-6 hidden items-center gap-3 px-2 text-xl font-semibold md:flex">
           <img src="/favicon.svg" alt="" className="size-9 rounded-lg" />
           {t('app')}
@@ -67,7 +90,7 @@ function Layout() {
               <NavLink
                 to={path}
                 className={({ isActive }) =>
-                  `flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-center text-xs font-medium -outline-offset-2 md:min-h-11 md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-start md:text-base ${
+                  `flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[11px] leading-tight font-medium -outline-offset-2 sm:text-xs md:min-h-11 md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-start md:text-base ${
                     isActive ? 'text-accent-text md:bg-accent-soft' : 'text-muted hover:text-ink'
                   }`
                 }
@@ -75,7 +98,7 @@ function Layout() {
                 {({ isActive }) => (
                   <>
                     <span
-                      className={`grid h-7 w-12 shrink-0 place-items-center rounded-full md:w-auto ${isActive ? 'bg-accent-soft' : ''}`}
+                      className={`grid h-7 w-10 shrink-0 place-items-center rounded-full sm:w-12 md:w-auto ${isActive ? 'bg-accent-soft' : ''}`}
                     >
                       <Icon size={20} aria-hidden />
                     </span>
@@ -86,12 +109,20 @@ function Layout() {
             </li>
           ))}
         </ul>
+        <button
+          type="button"
+          className="mt-auto hidden min-h-11 items-center gap-3 rounded-lg px-3 text-start text-base font-medium text-muted -outline-offset-2 hover:bg-sunken hover:text-ink md:flex"
+          onClick={logout}
+        >
+          <LogOut size={20} aria-hidden />
+          {t('logout')}
+        </button>
       </nav>
       <main
         id="main"
         ref={main}
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 pt-5 pb-28 md:px-8 md:py-8"
+        className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 pt-4 pb-28 md:px-8 md:py-8 print:max-w-none print:gap-4 print:p-0"
       >
         <Outlet />
       </main>
@@ -115,6 +146,7 @@ function Pages() {
       <Route element={<Layout />}>
         <Route index element={admin ? <DashboardPage /> : <HomePage />} />
         <Route path="entries" element={<EntriesPage />} />
+        <Route path="reports" element={<ExpenseReportPage />} />
         {admin && <Route path="accounts" element={<AccountsPage />} />}
         {admin && <Route path="users" element={<UsersPage />} />}
         <Route path="settings" element={<SettingsPage />} />

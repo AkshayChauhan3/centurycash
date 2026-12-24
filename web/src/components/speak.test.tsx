@@ -55,7 +55,7 @@ const finish = () => act(async () => phone.said.at(-1)!.onend())
 
 test('a note is read in the language of its own letters', () => {
   expect(sentences(tea, 'hi')).toEqual([
-    ['hi', 'नकद खर्च, 500 रुपये 50 पैसे.'],
+    ['hi', 'डेबिट, 500 रुपये 50 पैसे.'],
     ['gu', 'ચા નાસ્તો'],
   ])
   expect(noteLanguage('मिठाई and tea मिठाई', 'gu')).toBe('hi')
@@ -88,8 +88,8 @@ test('another entry takes over', async () => {
   await userEvent.click(play()[0])
   await userEvent.click(play()[0]) // The first is now "Stop reading", so this is the second.
   expect(phone.said.map((line) => line.text)).toEqual([
-    'Cash out, 500 rupees 50 paise.',
-    'Cash in, 1 rupees.',
+    'Debit, 500 rupees 50 paise.',
+    'Credit, 1 rupees.',
   ])
   expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
     'Read aloud',

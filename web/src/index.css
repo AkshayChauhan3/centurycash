@@ -152,3 +152,25 @@
     background-color: var(--accent-soft);
   }
 }
+
+/* Crisp vector PDF / print output for the Expense Ledger Report. */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+@media print {
+  body {
+    background: #ffffff;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  table thead {
+    display: table-header-group;
+  }
+  table tr {
+    break-inside: avoid;
+  }
+  [role='status'] {
+    display: none;
+  }
+}

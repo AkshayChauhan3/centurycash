@@ -20,9 +20,9 @@ router = APIRouter(prefix="/api/entries")
 TIMEOUT_SECONDS = 10
 VOICES = {"en": "en-IN-Wavenet-A", "hi": "hi-IN-Wavenet-A", "gu": "gu-IN-Wavenet-A"}
 KINDS = {
-    "en": {"in": "Cash in", "out": "Cash out"},
-    "hi": {"in": "नकद जमा", "out": "नकद खर्च"},
-    "gu": {"in": "રોકડ આવક", "out": "રોકડ જાવક"},
+    "en": {"in": "Credit", "out": "Debit"},
+    "hi": {"in": "क्रेडिट", "out": "डेबिट"},
+    "gu": {"in": "ક્રેડિટ", "out": "ડેબિટ"},
 }
 RUPEES = {"en": "rupees", "hi": "रुपये", "gu": "રૂપિયા"}
 PAISE = {"en": "paise", "hi": "पैसे", "gu": "પૈસા"}
