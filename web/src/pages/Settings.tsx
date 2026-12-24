@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Problem, useToast } from '../components/ui'
 import { type Language, languages, useI18n } from '../i18n'
 import { useMe, useSession } from '../session'
+import { ClearData } from './ClearData'
 
 export function LanguageChoice({
   legend,
@@ -84,6 +85,7 @@ export function SettingsPage() {
         </div>
         {error !== null && <Problem>{explain(error)}</Problem>}
       </div>
+      {me.role === 'admin' && <ClearData />}
       <button type="button" className="btn btn-quiet self-start" onClick={logout}>
         <LogOut size={18} aria-hidden />
         {t('logout')}

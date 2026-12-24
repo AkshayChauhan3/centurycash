@@ -249,3 +249,28 @@ test('a total below zero stays readable', async ({ page }) => {
   }
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(252, 251, 255)')
 })
+
+// After every other test, because it deletes everything they made.
+test('admin clears all data, and only with the word and the password', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await login(page, ADMIN.username, ADMIN.password)
+  await go(page, 'Settings')
+  const open = () => page.getByRole('button', { name: 'Clear all data' }).click()
+  const clear = () => sheet(page).getByRole('button', { name: 'Delete everything' }).click()
+  await open()
+  await expect(sheet(page).getByText(/entries: [1-9]/)).toBeVisible()
+  await clear()
+  await expect(sheet(page).getByLabel('Type DELETE')).toBeFocused()
+  await sheet(page).getByLabel('Type DELETE').fill('delete')
+  await sheet(page).getByLabel('Your admin password').fill('wrong-password')
+  await clear()
+  await expect(sheet(page).getByRole('alert')).toContainText('Nothing was deleted')
+  await inspect(page, 'phone-clear-data')
+  await sheet(page).getByLabel('Your admin password').fill(ADMIN.password)
+  await clear()
+  await expect(page.getByText('All data was deleted')).toBeVisible()
+  await go(page, 'Dashboard')
+  await expect(page.getByText('No accounts yet')).toBeVisible()
+  await go(page, 'Users')
+  await expect(page.getByText('No users yet')).toBeVisible()
+})

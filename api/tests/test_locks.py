@@ -4,8 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 import pytest
-
-from app.fields import today
+from conftest import today
 
 ROUNDS = int(os.environ.get("RACE_ROUNDS", 25))
 

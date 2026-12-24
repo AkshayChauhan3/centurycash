@@ -1,9 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import { api, ApiError } from '../api'
 import { I18nProvider } from '../i18n'
-import { SpeakButton } from './SpeakButton'
 import { VoiceNote } from './VoiceNote'
 
 class FakeSpeech {
@@ -88,18 +86,4 @@ test('a spoken note never passes 500 characters', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Speak note' }))
   FakeSpeech.last.hear('x'.repeat(600))
   expect(box().value).toHaveLength(500)
-})
-
-test('read aloud explains a failure and can be tried again', async () => {
-  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue()
-  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue()
-  vi.spyOn(api, 'audio').mockRejectedValue(new ApiError('SPEECH_UNAVAILABLE'))
-  render(
-    <I18nProvider>
-      <SpeakButton entryId="1" />
-    </I18nProvider>,
-  )
-  await userEvent.click(screen.getByRole('button', { name: 'Read aloud' }))
-  expect((await screen.findByRole('alert')).textContent).toContain('not available right now')
-  expect(screen.getByRole('button', { name: 'Read aloud' })).toBeTruthy()
 })

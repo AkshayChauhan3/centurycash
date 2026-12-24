@@ -9,7 +9,7 @@ const api = {
   FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9199',
   ADMIN_USERNAME: ADMIN.username,
   ADMIN_PASSWORD: ADMIN.password,
-  NO_GCE_CHECK: 'true',
+  PORT: '8100',
 }
 
 export default defineConfig({
@@ -31,10 +31,9 @@ export default defineConfig({
       gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },
     },
     {
-      // The API needs Firebase at its start, so wait for it.
+      // Setting the admin needs Firebase, so wait for it.
       command:
-        'until curl -s -o /dev/null 127.0.0.1:8180 && curl -s -o /dev/null 127.0.0.1:9199; do sleep 0.3; done; exec uv run python -m uvicorn app.main:app --port 8100',
-      cwd: '../api',
+        'until curl -s -o /dev/null 127.0.0.1:8180 && curl -s -o /dev/null 127.0.0.1:9199; do sleep 0.3; done; node scripts/set-admin.ts && exec node server/dev.ts',
       url: 'http://127.0.0.1:8100/api/health',
       env: api,
     },

@@ -2,9 +2,7 @@ from datetime import timedelta
 from itertools import product
 
 import pytest
-
-from app.fields import now, today
-from app.firebase import get_db
+from conftest import db, now, today
 
 
 def test_filters_and_totals_agree(admin, ramesh, shop, home):  # AC8
@@ -41,10 +39,10 @@ def test_filters_and_totals_agree(admin, ramesh, shop, home):  # AC8
 
 
 def test_five_thousand_entries(admin, shop):  # E20
-    writer = get_db().bulk_writer()
+    writer = db.bulk_writer()
     for number in range(5000):
         writer.set(
-            get_db().document(f"entries/00000000-0000-4000-8000-{number:012d}"),
+            db.document(f"entries/00000000-0000-4000-8000-{number:012d}"),
             {
                 "account_id": shop, "user_id": "admin", "type": "in", "amount_paise": 101,
                 "date": f"2026-01-{number % 31 + 1:02d}", "note": "", "version": 1,

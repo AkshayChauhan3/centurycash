@@ -1,0 +1,12 @@
+[build]
+  command = "cd web && npm run build"
+  publish = "web/dist"
+
+[functions]
+  directory = "web/netlify/functions"
+
+# Pages are chosen in the browser. The API has its own address, /api.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

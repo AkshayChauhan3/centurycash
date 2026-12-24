@@ -64,6 +64,8 @@ Read now: the ⚠️ box, then everything tagged 🟩 UPDATE 8.
 | AC12 | <mark>Admin can switch balance visibility on or off for each user on each assigned account. The API leaves the balance out when it is off</mark> |
 | AC13 | <mark>A lock cannot be reopened. Before locking, admin sees the period totals and must confirm that it is permanent</mark> |
 
+**Exception since 24 Dec 2026, 22:54 IST:** the admin's "Clear all data" button deletes locked records too, by your choice. See [clear-data.md](clear-data.md), Q2.
+
 🟩 **CHANGED · UPDATE 2** · 24 Dec 2026, 19:31 IST · AC5 because of your answer to Q4; AC9 because of Q3
 
 🟧 **CHANGED · UPDATE 3** · 24 Dec 2026, 20:19 IST · AC9 and AC12 because of your edit to AC9; AC13 because of your answer to A7

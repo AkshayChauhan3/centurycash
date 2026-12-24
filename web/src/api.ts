@@ -121,7 +121,6 @@ export const api = {
   post: <T>(path: string, body: unknown) => json<T>('POST', path, body),
   patch: <T>(path: string, body: unknown) => json<T>('PATCH', path, body),
   delete: <T>(path: string) => json<T>('DELETE', path),
-  audio: async (path: string) => (await request('GET', path)).blob(),
 }
 
 /** "?a=1&b=2" without the empty values. */

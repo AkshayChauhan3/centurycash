@@ -1,8 +1,12 @@
 from google.api_core.exceptions import DeadlineExceeded
 from google.auth.exceptions import DefaultCredentialsError
 import pytest
+from conftest import OLD
 
-from app import speech
+if not OLD:
+    pytest.skip("read aloud moved to the web app", allow_module_level=True)
+
+from app import speech  # noqa: E402
 
 
 def test_note_uses_its_own_script():  # E26

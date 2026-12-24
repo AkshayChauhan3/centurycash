@@ -1,70 +1,41 @@
-import { LoaderCircle, Square, Volume2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { api } from '../api'
-import { useI18n } from '../i18n'
+import { Square, Volume2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { type Language, useI18n } from '../i18n'
+import { readAloud, type Spoken } from '../speech'
 
-// iPhones only play sound that starts inside a tap. One shared player is started with
-// silence during the tap, and may then play the real audio when it arrives.
-const SILENCE =
-  'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='
-let player: HTMLAudioElement | null = null
-let playing = 0
+/** Only one entry is read at a time, on the whole page. */
+let current: AbortController | null = null
 
-type State = 'idle' | 'loading' | 'playing'
-
-export function SpeakButton({ entryId }: { entryId: string }) {
+export function SpeakButton({ entry, language }: { entry: Spoken; language: Language }) {
   const { t, explain } = useI18n()
-  const [state, setState] = useState<State>('idle')
+  const [reading, setReading] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  const [turn, setTurn] = useState(0)
+  const mine = useRef<AbortController | null>(null)
 
-  useEffect(
-    () => () => {
-      if (turn && turn === playing) player?.pause()
-    },
-    [turn],
-  )
+  useEffect(() => () => mine.current?.abort(), [])
 
   async function speak() {
-    const mine = ++playing
-    setTurn(mine)
-    player ??= new Audio()
-    const audio = player
-    audio.pause() // Also tells another button that its turn is over.
+    current?.abort() // Also tells another button that its turn is over.
     setError(null)
+    if (reading) return
 
-    if (state !== 'idle') return setState('idle')
-    setState('loading')
-    audio.src = SILENCE
-    void audio.play()?.catch(() => {})
+    const turn = new AbortController()
+    current = mine.current = turn
+    turn.signal.addEventListener('abort', () => setReading(false))
+    setReading(true)
     try {
-      const sound = await api.audio(`/entries/${entryId}/speech`)
-      if (mine !== playing) return setState('idle')
-      const url = URL.createObjectURL(sound)
-      const finish = () => {
-        URL.revokeObjectURL(url)
-        setState('idle')
-      }
-      audio.src = url
-      await audio.play()
-      setState('playing')
-      audio.addEventListener('pause', finish, { once: true })
-      audio.addEventListener('ended', finish, { once: true })
+      await readAloud(entry, language, turn.signal)
     } catch (problem) {
-      setState('idle')
-      if (mine === playing) setError(problem)
+      if (!turn.signal.aborted) setError(problem)
     }
+    if (!turn.signal.aborted) setReading(false)
   }
 
   return (
     <>
       <button type="button" className="btn btn-icon shrink-0 text-accent-text" onClick={speak}>
-        {state === 'loading' && (
-          <LoaderCircle size={20} className="motion-safe:animate-spin" aria-hidden />
-        )}
-        {state === 'playing' && <Square size={18} aria-hidden />}
-        {state === 'idle' && <Volume2 size={20} aria-hidden />}
-        <span className="sr-only">{t(state === 'idle' ? 'speak.play' : 'speak.stop')}</span>
+        {reading ? <Square size={18} aria-hidden /> : <Volume2 size={20} aria-hidden />}
+        <span className="sr-only">{t(reading ? 'speak.stop' : 'speak.play')}</span>
       </button>
       {error !== null && (
         <p role="alert" className="col-span-full px-4 pb-3 text-sm font-medium text-out">

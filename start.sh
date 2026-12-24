@@ -4,8 +4,8 @@
 set -e
 cd "$(dirname "$0")"
 
-if [ ! -f api/.env ]; then
-  echo "First copy api/.env.example to api/.env and set ADMIN_PASSWORD."
+if [ ! -f .env ]; then
+  echo "First copy .env.example to .env and set ADMIN_PASSWORD."
   exit 1
 fi
 
@@ -19,7 +19,8 @@ until curl -s -o /dev/null 127.0.0.1:8080 && curl -s -o /dev/null 127.0.0.1:9099
   kill -0 $firebase || exit 1
   sleep 0.5
 done
-(cd api && exec uv run python -m uvicorn app.main:app --env-file .env --reload) &
+(cd web && npm run -s set-admin)
+(cd web && exec node --watch --env-file=../.env server/dev.ts) &
 api=$!
 (cd web && exec npm run dev -- --strictPort) &
 web=$!

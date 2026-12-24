@@ -12,6 +12,8 @@ __pycache__/
 
 !.env.example
 .local-data/
+backups/
+.netlify/
 
 test-results/
 playwright-report/

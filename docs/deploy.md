@@ -1,87 +1,124 @@
 # Put CenturyCash online
 
-Replace `PROJECT` with your Firebase project id. Run everything from the project folder.
+Pages and API run on Netlify (Free plan). Logins and data are in Firebase (free Spark
+plan). No card is needed. Replace `PROJECT` with your Firebase project id, and run
+everything from the project folder.
 
-## 1. Test Gujarati speech on real phones (free, no card)
+## 1. Prepare Firebase (once)
 
-1. Create a project at https://console.firebase.google.com on the free Spark plan.
-2. Run:
+1. **Authentication → Sign-in method:** turn on Email/Password.
+2. **Authentication → Settings → User actions:** turn off "Enable create (sign-up)".
+3. Log in on this computer:
 
    ```sh
    firebase login
-   (cd web && npx vite build)
-   firebase deploy --only hosting --config firebase.voice-test.json --project PROJECT
-   ```
-
-3. Open `https://PROJECT.web.app/voice-test` on an Android phone and an iPhone, in the
-   browser and from the home screen. Speak in all three languages.
-
-Only this one page works there; the rest needs step 2 onwards. If Gujarati fails on a
-phone people use, voice notes should move to Google Cloud Speech-to-Text (plan, D3).
-Afterwards remove the page: `firebase hosting:disable --project PROJECT`.
-
-## 2. Prepare the project (needs a card)
-
-1. In the Firebase console, switch to the **Blaze** plan and set a budget alert.
-2. **Authentication → Sign-in method:** turn on Email/Password.
-3. **Authentication → Settings → User actions:** turn off "Enable create (sign-up)".
-4. **Firestore Database:** create the default database in **asia-south1 (Mumbai)**.
-   The place cannot be changed later.
-5. **Project settings → General:** add a Web app and copy its API key (`apiKey`).
-   This key is public by design. Do not create or download any service account key.
-6. Install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), then:
-
-   ```sh
    gcloud auth login
    gcloud auth application-default login
    gcloud config set project PROJECT
-   gcloud services enable run.googleapis.com cloudbuild.googleapis.com \
-     artifactregistry.googleapis.com secretmanager.googleapis.com texttospeech.googleapis.com
+   gcloud auth application-default set-quota-project PROJECT
    ```
 
-## 3. Rules, indexes and backups
+4. Create the database in Ohio, next to Netlify's free servers. The place cannot be
+   changed later.
+
+   ```sh
+   gcloud firestore databases create --location=us-east5
+   firebase deploy --only firestore --project PROJECT
+   (cd web && npm run check-indexes -- --live PROJECT)
+   ```
+
+   Indexes take a few minutes. Repeat the last line until it says all are ready.
+
+5. Register a web app and note its `apiKey`. This key is public by design.
+
+   ```sh
+   firebase apps:create WEB CenturyCash --project PROJECT
+   firebase apps:sdkconfig WEB --project PROJECT
+   ```
+
+## 2. The key for the API (once)
+
+This key can read and change all data and logins. Never send it to anyone.
 
 ```sh
-firebase deploy --only firestore --project PROJECT
-(cd api && GOOGLE_CLOUD_PROJECT=PROJECT uv run python -m scripts.check_live_queries)
-gcloud firestore backups schedules create --database='(default)' --recurrence=daily --retention=7d
-```
-
-Indexes take a few minutes. Repeat the second line until it says all are ready.
-
-## 4. A Google identity and the admin password
-
-```sh
-gcloud iam service-accounts create centurycash
-for role in datastore.user firebaseauth.admin secretmanager.secretAccessor serviceusage.serviceUsageConsumer; do
+gcloud services enable iam.googleapis.com
+gcloud iam service-accounts create centurycash-api
+for role in datastore.user firebaseauth.admin; do
   gcloud projects add-iam-policy-binding PROJECT --condition=None \
-    --member=serviceAccount:centurycash@PROJECT.iam.gserviceaccount.com --role=roles/$role
+    --member=serviceAccount:centurycash-api@PROJECT.iam.gserviceaccount.com --role=roles/$role
 done
-read -rs PASSWORD && printf %s "$PASSWORD" | gcloud secrets create admin-password --data-file=-
+gcloud iam service-accounts keys create centurycash-service-account.json \
+  --iam-account=centurycash-api@PROJECT.iam.gserviceaccount.com
 ```
 
-The last line waits for you to type the password (8 or more characters) and press Enter.
-
-## 5. Deploy
+Then connect Netlify and store the settings:
 
 ```sh
-gcloud run deploy centurycash --source . --region asia-south1 --allow-unauthenticated \
-  --service-account centurycash@PROJECT.iam.gserviceaccount.com --max-instances 2 \
-  --set-env-vars GOOGLE_CLOUD_PROJECT=PROJECT,FIREBASE_WEB_API_KEY=API_KEY,ADMIN_USERNAME=admin \
-  --set-secrets ADMIN_PASSWORD=admin-password:latest
+npm install -g netlify-cli
+netlify login
+netlify sites:create
+netlify env:set GOOGLE_CLOUD_PROJECT PROJECT
+netlify env:set FIREBASE_WEB_API_KEY API_KEY
+netlify env:set GOOGLE_KEY "$(cat centurycash-service-account.json)" --secret \
+  --context production deploy-preview branch-deploy
+rm centurycash-service-account.json
 ```
 
-"Allow unauthenticated" only lets the login page open. Every other request needs a login.
+## 3. The admin login
 
-## 6. Check on a phone
+Put `ADMIN_USERNAME` and `ADMIN_PASSWORD` (8 or more characters) in `.env`, then:
 
-Create an account named "Test", a user, and an entry with a spoken Gujarati note. Read it
-aloud, then lock "Test". A lock can never be undone, so do not test with a real account.
-Turn "Test" off afterwards.
+```sh
+(cd web && npm run set-admin -- --live PROJECT)
+```
 
-## Later
+Run it again to change the login. The password is never stored on Netlify.
 
-- **New version:** repeat step 5.
-- **Go back:** `gcloud run services update-traffic centurycash --region asia-south1 --to-revisions REVISION=100`
-  (see `gcloud run revisions list --service centurycash --region asia-south1`).
-- **New admin password:** `gcloud secrets versions add admin-password --data-file=-`, then step 5.
+## 4. Release
+
+```sh
+netlify deploy           # a preview, free
+netlify deploy --prod    # the live site, 15 of the 300 monthly credits
+```
+
+A preview uses the **live data**. Try it only with an account named "Test". A lock can
+never be undone, so never lock a real account as a test.
+
+On a phone: open `/voice-test` and check speaking and reading aloud in all three
+languages. Then log in, add an entry with a spoken Gujarati note, and read it aloud.
+
+## Backups
+
+Nothing is backed up by itself. Once a week, and before every release:
+
+```sh
+(cd web && npm run backup -- --live PROJECT)
+```
+
+The file is saved in `backups/`. It holds all cash records, so keep it private, and keep
+a copy away from this computer.
+
+To restore, the database must be empty:
+
+```sh
+(cd web && npm run restore -- ../backups/FILE.json --live PROJECT)
+(cd web && npm run set-admin -- --live PROJECT)
+```
+
+In a new Firebase project, also set a new PIN for every user. PINs are not in a backup.
+
+## Clear all data
+
+Admin → Settings → **Clear all data** deletes every entry, account and user, **locked hisab
+too**. It asks for the word DELETE and the admin password. Only the admin login stays.
+There is no undo: make a backup first.
+
+## When something goes wrong
+
+- **Bad release:** in Netlify, open **Deploys**, choose the previous one and press
+  **Publish deploy**. This is free.
+- **Key leaked:** make a new key and store it as in part 2, release, then delete the old one:
+  `gcloud iam service-accounts keys list --iam-account=centurycash-api@PROJECT.iam.gserviceaccount.com`
+  and `gcloud iam service-accounts keys delete KEY_ID --iam-account=...`.
+- **"Site not available":** the monthly Netlify credits are used up. The data is safe.
+- **"Today's free limit is used up":** Firestore's daily limit. It resets every day.

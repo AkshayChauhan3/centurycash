@@ -2,6 +2,7 @@ import { ArrowDownLeft, ArrowUpRight, Lock } from 'lucide-react'
 import type { Account, Entry } from '../api'
 import { formatDay } from '../format'
 import { useI18n } from '../i18n'
+import { useMe } from '../session'
 import { SpeakButton } from './SpeakButton'
 import { Money } from './ui'
 
@@ -28,6 +29,7 @@ export function EntryList({
   onOpen,
 }: Props) {
   const { t, language } = useI18n()
+  const { voice_lang } = useMe()
   const days = new Map<string, Entry[]>()
   for (const entry of entries) days.set(entry.date, [...(days.get(entry.date) ?? []), entry])
 
@@ -87,7 +89,7 @@ export function EntryList({
                       </span>
                     </span>
                   </button>
-                  <SpeakButton entryId={entry.id} />
+                  <SpeakButton entry={entry} language={voice_lang} />
                 </li>
               )
             })}

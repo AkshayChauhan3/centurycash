@@ -1,17 +1,18 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
-
-from app import fields
-from app.fields import INDIA, MAX_PAISE
+from conftest import MAX_PAISE, db, only_old
 
 
 @pytest.fixture
 def clock(monkeypatch):
+    from app import fields
+
     def set_to(*parts):
-        monkeypatch.setattr(fields, "now", lambda: datetime(*parts, tzinfo=INDIA))
+        monkeypatch.setattr(fields, "now", lambda: datetime(*parts, tzinfo=ZoneInfo("Asia/Kolkata")))
 
     return set_to
 
@@ -27,6 +28,7 @@ def test_largest_amount(ramesh, shop):
     assert ramesh.add(shop, MAX_PAISE)["amount_paise"] == MAX_PAISE
 
 
+@only_old
 def test_dates_follow_india_time(ramesh, shop, clock):  # E5, E6
     clock(2026, 1, 31, 23, 59)
     ramesh.add(shop, date="2026-01-31")
@@ -100,9 +102,7 @@ def test_edit_and_history(admin, ramesh, shop):  # AC10, E10
     assert ramesh.ok("GET", "/entries/totals")["count"] == 0
     ramesh.refused("NOT_FOUND", "DELETE", f"{path}?version=4")
 
-    from app.firebase import get_db
-
-    saved = get_db().collection(f"entries/{entry['id']}/history").order_by("version")
+    saved = db.collection(f"entries/{entry['id']}/history").order_by("version")
     rows = [doc.to_dict() for doc in saved.stream()]
     assert [(r["action"], r["by_name"]) for r in rows] == [
         ("edited", "Ramesh"),

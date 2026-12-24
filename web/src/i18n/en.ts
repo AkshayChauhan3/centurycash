@@ -78,6 +78,7 @@ export const en = {
 
   'speak.play': 'Read aloud',
   'speak.stop': 'Stop reading',
+  'speak.test_hint': 'Then tap each speaker and check that you hear the right language.',
 
   'filter.title': 'Filters',
   'filter.account': 'Account',
@@ -156,6 +157,20 @@ export const en = {
   'settings.voice_hint': 'Used when you speak a note and when an entry is read aloud.',
   'settings.saved': 'Setting saved',
 
+  'clear.title': 'Clear all data',
+  'clear.hint': 'Deletes all entries, accounts and users, to start again with an empty app. The admin login stays.',
+  'clear.button': 'Clear all data',
+  'clear.counts': 'This deletes entries: {entries}, accounts: {accounts}, users: {users}.',
+  'clear.locked_too': 'Locked hisab is deleted too.',
+  'clear.backup': 'Make a backup first. Only a backup can bring the data back.',
+  'clear.word': 'Type {word}',
+  'clear.password': 'Your admin password',
+  'clear.wrong_password': 'That password is not right. Nothing was deleted.',
+  'clear.do': 'Delete everything',
+  'clear.busy': 'Deleting…',
+  'clear.done': 'All data was deleted',
+  'clear.again': 'Some data may already be gone. Delete again to finish.',
+
   'error.amount': 'Enter an amount above 0, with at most 2 decimals.',
   'error.amount_max': 'The largest amount is ₹99,99,99,999.',
   'error.opening': 'Enter 0 or more, with at most 2 decimals.',
@@ -167,8 +182,10 @@ export const en = {
   'error.required': 'Fill in this field.',
   'error.NETWORK': 'No connection. Your details are still here. Try again.',
   'error.BUSY': 'The server is busy. Try again in a moment.',
+  'error.DAILY_LIMIT': "Today's free limit is used up. Nothing is lost. Try again tomorrow.",
   'error.LOGIN_REQUIRED': 'Log in again to continue.',
   'error.ADMIN_ONLY': 'Only the admin can do this.',
+  'error.PASSWORD_AGAIN': 'Enter your password again to continue.',
   'error.NOT_FOUND': 'This was not found. It may have been deleted.',
   'error.INVALID_INPUT': 'Something is not filled in correctly. Check and try again.',
   'error.FUTURE_DATE': 'The date cannot be in the future.',
@@ -182,6 +199,7 @@ export const en = {
   'error.LOCK_TOTALS_CHANGED': 'An entry was just added or changed. Check the new totals.',
   'error.USERNAME_TAKEN': 'Another user has this username.',
   'error.SPEECH_UNAVAILABLE': 'Reading aloud is not available right now.',
+  'error.VOICE_MISSING': 'This device has no voice for this language. Add one in its text-to-speech settings.',
   'error.UNKNOWN': 'Something went wrong. Try again.',
 }
 
