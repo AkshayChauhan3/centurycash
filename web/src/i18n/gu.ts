@@ -1,7 +1,7 @@
 import type { Texts } from './en'
 
 export const gu: Texts = {
-  app: 'હિસાબ',
+  app: 'CenturyCash',
   skip: 'સીધા મુખ્ય ભાગ પર જાઓ',
   loading: 'ખૂલી રહ્યું છે…',
   retry: 'ફરી પ્રયત્ન કરો',

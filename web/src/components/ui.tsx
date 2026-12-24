@@ -166,13 +166,24 @@ export function Money({ paise, className = '' }: { paise: number; className?: st
   return <span className={`whitespace-nowrap ${className}`}>{formatMoney(paise)}</span>
 }
 
-export function Balance({ paise, className = '' }: { paise: number; className?: string }) {
+export function Balance({
+  paise,
+  onBrand,
+  className = '',
+}: {
+  paise: number
+  /** On indigo, where red text cannot be read. */
+  onBrand?: boolean
+  className?: string
+}) {
   const { t } = useI18n()
   return (
     <span className="inline-flex flex-col">
       <Money paise={paise} className={className} />
       {paise < 0 && (
-        <span className="inline-flex items-center gap-1 text-sm font-medium text-out">
+        <span
+          className={`inline-flex items-center gap-1 text-sm font-medium ${onBrand ? '' : 'text-out'}`}
+        >
           <CircleAlert size={16} aria-hidden />
           {t('below_zero')}
         </span>

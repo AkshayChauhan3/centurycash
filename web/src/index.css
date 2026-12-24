@@ -16,6 +16,11 @@
   --color-accent-text: var(--accent-text);
   --color-accent-soft: var(--accent-soft);
   --color-on-fill: var(--on-fill);
+  --color-brand: var(--brand);
+  --color-brand-text: var(--brand-text);
+  --color-brand-active: var(--brand-active);
+  --color-hero: var(--hero);
+  --color-on-brand: #ffffff;
   --color-in: var(--in);
   --color-in-soft: var(--in-soft);
   --color-out: var(--out);
@@ -24,16 +29,21 @@
 
 :root {
   color-scheme: light dark;
-  --page: #f3f5f9;
+  --page: #f5f4fc;
   --surface: #ffffff;
-  --sunken: #e9ecf3;
-  --line: #dde2ec;
-  --control: #7d879d;
-  --ink: #181d2e;
-  --muted: #565f78;
-  --accent: #2a3a8c;
-  --accent-text: #2a3a8c;
-  --accent-soft: #eaedfb;
+  --sunken: #ecebf8;
+  --line: #e2e0f2;
+  --control: #7f7ca6;
+  --ink: #1d1a3d;
+  --muted: #5b5883;
+  --accent: #4338ca;
+  --accent-text: #4338ca;
+  --accent-soft: #eceafd;
+  /* The deep indigo areas: the side menu and the total balance. */
+  --brand: #26215f;
+  --brand-text: #d9d6fb;
+  --brand-active: #4a40c9;
+  --hero: #3b32b3;
   --on-fill: #ffffff;
   --in: #0b7a53;
   --in-soft: #e0f3ea;
@@ -43,17 +53,19 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #10131c;
-    --surface: #171b26;
-    --sunken: #222838;
-    --line: #2b3244;
-    --control: #77829c;
-    --ink: #eceff7;
-    --muted: #a5aec4;
-    --accent: #a9b6f5;
-    --accent-text: #b5c0f8;
-    --accent-soft: #262f55;
-    --on-fill: #10131c;
+    --page: #100f1e;
+    --surface: #19172c;
+    --sunken: #25223f;
+    --line: #2f2c4c;
+    --control: #8380ae;
+    --ink: #eeecfa;
+    --muted: #aca8cc;
+    --accent: #a9a3fa;
+    --accent-text: #b8b3fc;
+    --accent-soft: #2b2757;
+    --brand: #1b1838;
+    --hero: #352da3;
+    --on-fill: #100f1e;
     --in: #35a67c;
     --in-soft: #16332a;
     --out: #e06a45;

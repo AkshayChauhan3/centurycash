@@ -16,7 +16,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Hisab", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="CenturyCash", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 errors.install(app)
 for module in (auth, accounts, users, speech, entries, dashboard):
     app.include_router(module.router)

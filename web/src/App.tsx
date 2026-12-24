@@ -56,8 +56,8 @@ function Layout() {
       >
         {t('skip')}
       </a>
-      <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:h-dvh md:border-e md:border-t-0 md:p-4">
-        <p className="mb-6 hidden items-center gap-3 px-2 text-2xl font-semibold md:flex">
+      <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:h-dvh md:border-t-0 md:bg-brand md:p-4">
+        <p className="mb-6 hidden items-center gap-3 px-2 text-xl font-semibold text-on-brand md:flex">
           <img src="/favicon.svg" alt="" className="size-9 rounded-lg" />
           {t('app')}
         </p>
@@ -67,15 +67,17 @@ function Layout() {
               <NavLink
                 to={path}
                 className={({ isActive }) =>
-                  `flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-center text-xs font-medium -outline-offset-2 md:min-h-11 md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-start md:text-base ${
-                    isActive ? 'text-accent-text md:bg-accent-soft' : 'text-muted'
+                  `flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-center text-xs font-medium -outline-offset-2 md:min-h-11 md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-start md:text-base md:focus-visible:outline-on-brand ${
+                    isActive
+                      ? 'text-accent-text md:bg-brand-active md:text-on-brand'
+                      : 'text-muted md:text-brand-text md:hover:text-on-brand'
                   }`
                 }
               >
                 {({ isActive }) => (
                   <>
                     <span
-                      className={`grid h-7 w-12 shrink-0 place-items-center rounded-full md:w-auto ${isActive ? 'bg-accent-soft' : ''}`}
+                      className={`grid h-7 w-12 shrink-0 place-items-center rounded-full md:w-auto ${isActive ? 'bg-accent-soft md:bg-transparent' : ''}`}
                     >
                       <Icon size={20} aria-hidden />
                     </span>

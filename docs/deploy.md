@@ -1,4 +1,4 @@
-# Put Hisab online
+# Put CenturyCash online
 
 Replace `PROJECT` with your Firebase project id. Run everything from the project folder.
 
@@ -52,10 +52,10 @@ Indexes take a few minutes. Repeat the second line until it says all are ready.
 ## 4. A Google identity and the admin password
 
 ```sh
-gcloud iam service-accounts create hisab
+gcloud iam service-accounts create centurycash
 for role in datastore.user firebaseauth.admin secretmanager.secretAccessor serviceusage.serviceUsageConsumer; do
   gcloud projects add-iam-policy-binding PROJECT --condition=None \
-    --member=serviceAccount:hisab@PROJECT.iam.gserviceaccount.com --role=roles/$role
+    --member=serviceAccount:centurycash@PROJECT.iam.gserviceaccount.com --role=roles/$role
 done
 read -rs PASSWORD && printf %s "$PASSWORD" | gcloud secrets create admin-password --data-file=-
 ```
@@ -65,8 +65,8 @@ The last line waits for you to type the password (8 or more characters) and pres
 ## 5. Deploy
 
 ```sh
-gcloud run deploy hisab --source . --region asia-south1 --allow-unauthenticated \
-  --service-account hisab@PROJECT.iam.gserviceaccount.com --max-instances 2 \
+gcloud run deploy centurycash --source . --region asia-south1 --allow-unauthenticated \
+  --service-account centurycash@PROJECT.iam.gserviceaccount.com --max-instances 2 \
   --set-env-vars GOOGLE_CLOUD_PROJECT=PROJECT,FIREBASE_WEB_API_KEY=API_KEY,ADMIN_USERNAME=admin \
   --set-secrets ADMIN_PASSWORD=admin-password:latest
 ```
@@ -82,6 +82,6 @@ Turn "Test" off afterwards.
 ## Later
 
 - **New version:** repeat step 5.
-- **Go back:** `gcloud run services update-traffic hisab --region asia-south1 --to-revisions REVISION=100`
-  (see `gcloud run revisions list --service hisab --region asia-south1`).
+- **Go back:** `gcloud run services update-traffic centurycash --region asia-south1 --to-revisions REVISION=100`
+  (see `gcloud run revisions list --service centurycash --region asia-south1`).
 - **New admin password:** `gcloud secrets versions add admin-password --data-file=-`, then step 5.

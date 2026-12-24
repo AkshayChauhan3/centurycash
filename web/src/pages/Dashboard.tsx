@@ -48,9 +48,9 @@ export function DashboardPage() {
       </div>
       {error !== null && <Waiting error={error} retry={reload} />}
 
-      <section className="flex flex-col gap-1">
-        <h2 className="text-muted">{t('total_balance')}</h2>
-        <Balance paise={data.balance_paise} className="text-4xl font-semibold sm:text-5xl" />
+      <section className="flex flex-col gap-1 rounded-2xl bg-hero px-5 py-5 text-on-brand sm:px-6">
+        <h2 className="text-brand-text">{t('total_balance')}</h2>
+        <Balance paise={data.balance_paise} onBrand className="text-4xl font-semibold sm:text-5xl" />
       </section>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">

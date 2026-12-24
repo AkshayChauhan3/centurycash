@@ -36,6 +36,8 @@ test('from the first account to a locked hisab', async ({ browser }) => {
 
   await test.step('admin logs in and sees where to start', async () => {
     await login(admin, ADMIN.username, 'wrong-password')
+    await expect(admin.getByRole('heading', { name: 'CenturyCash' })).toBeVisible()
+    await expect(admin).toHaveTitle('CenturyCash')
     await expect(admin.getByRole('alert')).toContainText('not right')
     await inspect(admin, 'login')
     await login(admin, ADMIN.username, ADMIN.password)
@@ -218,4 +220,41 @@ test('languages change at once and stay after a new login', async ({ page }) => 
   await go(page, 'डैशबोर्ड')
   await page.waitForLoadState('networkidle')
   await inspect(page, 'phone-dashboard-hi')
+})
+
+// Runs last: it takes the total below zero.
+test('a total below zero stays readable on indigo', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'CenturyCash' })).toBeVisible()
+  await inspect(page, 'phone-320-login')
+  await login(page, ADMIN.username, ADMIN.password)
+  await page.getByRole('navigation').getByRole('link').nth(4).click()
+  await page.getByRole('group').first().getByText('English').click()
+  await go(page, 'Accounts')
+  await page.getByRole('button', { name: 'Add account' }).click()
+  await sheet(page).getByLabel('Account name').fill('Below')
+  await sheet(page).getByRole('button', { name: 'Save' }).click()
+  await expect(sheet(page)).toHaveCount(0)
+  await go(page, 'Dashboard')
+  await page.getByRole('button', { name: 'Cash out', exact: true }).click()
+  await sheet(page).getByLabel('Amount').fill('999999999')
+  await sheet(page).getByLabel('Account', { exact: true }).selectOption('Below')
+  await sheet(page).getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Below zero').first()).toBeVisible()
+  await inspect(page, 'phone-320-below-zero')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    for (const name of ['Entries', 'Accounts', 'Users', 'Settings', 'Dashboard']) {
+      await go(page, name)
+      await page.waitForLoadState('networkidle')
+      await inspect(page, `${colorScheme}-${name}`)
+    }
+  }
+  // The focus ring must be light on the deep indigo menu.
+  const link = page.getByRole('navigation').getByRole('link', { name: 'Entries' })
+  await page.keyboard.press('Tab')
+  await link.focus()
+  await expect(link).toHaveCSS('outline-color', 'rgb(255, 255, 255)')
 })

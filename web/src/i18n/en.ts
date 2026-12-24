@@ -1,5 +1,5 @@
 export const en = {
-  app: 'Hisab',
+  app: 'CenturyCash',
   skip: 'Skip to content',
   loading: 'Loading…',
   retry: 'Try again',

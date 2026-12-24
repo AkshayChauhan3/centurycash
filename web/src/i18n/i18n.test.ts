@@ -8,7 +8,8 @@ test.each(['hi', 'gu'] as const)('every text exists in %s with the same slots', 
     const text = texts[language][key]
     expect(text, key).toBeTruthy()
     expect(slots(text), key).toEqual(slots(english))
-    if (key !== 'entry.was') expect(text, key).toMatch(script[language])
+    // The brand name and the slots-only text have no letters to check.
+    if (key !== 'entry.was' && key !== 'app') expect(text, key).toMatch(script[language])
   }
 })
 

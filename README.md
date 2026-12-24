@@ -1,4 +1,4 @@
-# Hisab
+# CenturyCash
 
 Cash in and cash out for one business: one admin, many users, many cash accounts,
 in English, Hindi and Gujarati. The plan is in [docs/plans/hisab.md](docs/plans/hisab.md).
