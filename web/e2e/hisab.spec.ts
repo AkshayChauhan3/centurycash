@@ -144,9 +144,6 @@ test('from the first account to a locked hisab', async ({ browser }) => {
     await inspect(admin, 'dashboard')
     await admin.setViewportSize({ width: 360, height: 740 })
     await inspect(admin, 'phone-dashboard')
-    await admin.emulateMedia({ colorScheme: 'dark' })
-    await inspect(admin, 'phone-dashboard-dark')
-    await admin.emulateMedia({ colorScheme: 'light' })
     await admin.setViewportSize({ width: 1280, height: 900 })
   })
 
@@ -223,7 +220,7 @@ test('languages change at once and stay after a new login', async ({ page }) => 
 })
 
 // Runs last: it takes the total below zero.
-test('a total below zero stays readable on indigo', async ({ page }) => {
+test('a total below zero stays readable', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'CenturyCash' })).toBeVisible()
@@ -244,17 +241,11 @@ test('a total below zero stays readable on indigo', async ({ page }) => {
   await expect(page.getByText('Below zero').first()).toBeVisible()
   await inspect(page, 'phone-320-below-zero')
   await page.setViewportSize({ width: 1280, height: 900 })
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme })
-    for (const name of ['Entries', 'Accounts', 'Users', 'Settings', 'Dashboard']) {
-      await go(page, name)
-      await page.waitForLoadState('networkidle')
-      await inspect(page, `${colorScheme}-${name}`)
-    }
+  await page.emulateMedia({ colorScheme: 'dark' }) // The app stays light on a dark device.
+  for (const name of ['Entries', 'Accounts', 'Users', 'Settings', 'Dashboard']) {
+    await go(page, name)
+    await page.waitForLoadState('networkidle')
+    await inspect(page, `light-${name}`)
   }
-  // The focus ring must be light on the deep indigo menu.
-  const link = page.getByRole('navigation').getByRole('link', { name: 'Entries' })
-  await page.keyboard.press('Tab')
-  await link.focus()
-  await expect(link).toHaveCSS('outline-color', 'rgb(255, 255, 255)')
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(252, 251, 255)')
 })

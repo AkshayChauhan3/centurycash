@@ -132,7 +132,7 @@ export function TotalsRow({ inPaise, outPaise }: { inPaise: number; outPaise: nu
             {t(label)}
           </dt>
           <dd>
-            <Money paise={paise} className={`text-2xl font-semibold ${color}`} />
+            <Money paise={paise} className="text-2xl font-semibold" />
           </dd>
         </div>
       ))}

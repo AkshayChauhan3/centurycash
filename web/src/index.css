@@ -15,62 +15,33 @@
   --color-accent: var(--accent);
   --color-accent-text: var(--accent-text);
   --color-accent-soft: var(--accent-soft);
-  --color-on-fill: var(--on-fill);
-  --color-brand: var(--brand);
-  --color-brand-text: var(--brand-text);
-  --color-brand-active: var(--brand-active);
-  --color-hero: var(--hero);
-  --color-on-brand: #ffffff;
   --color-in: var(--in);
   --color-in-soft: var(--in-soft);
+  --color-in-bar: var(--in-bar);
   --color-out: var(--out);
   --color-out-soft: var(--out-soft);
+  --color-out-bar: var(--out-bar);
 }
 
+/* One light theme: pastel fills, with darker text of the same hue so it stays readable. */
 :root {
-  color-scheme: light dark;
-  --page: #f5f4fc;
+  color-scheme: light;
+  --page: #fcfbff;
   --surface: #ffffff;
-  --sunken: #ecebf8;
-  --line: #e2e0f2;
-  --control: #7f7ca6;
-  --ink: #1d1a3d;
-  --muted: #5b5883;
-  --accent: #4338ca;
-  --accent-text: #4338ca;
-  --accent-soft: #eceafd;
-  /* The deep indigo areas: the side menu and the total balance. */
-  --brand: #26215f;
-  --brand-text: #d9d6fb;
-  --brand-active: #4a40c9;
-  --hero: #3b32b3;
-  --on-fill: #ffffff;
-  --in: #0b7a53;
-  --in-soft: #e0f3ea;
-  --out: #c4331b;
-  --out-soft: #fceae6;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #100f1e;
-    --surface: #19172c;
-    --sunken: #25223f;
-    --line: #2f2c4c;
-    --control: #8380ae;
-    --ink: #eeecfa;
-    --muted: #aca8cc;
-    --accent: #a9a3fa;
-    --accent-text: #b8b3fc;
-    --accent-soft: #2b2757;
-    --brand: #1b1838;
-    --hero: #352da3;
-    --on-fill: #100f1e;
-    --in: #35a67c;
-    --in-soft: #16332a;
-    --out: #e06a45;
-    --out-soft: #3d231c;
-  }
+  --sunken: #f5f2fd;
+  --line: #ebe6f8;
+  --control: #8d84a8;
+  --ink: #2f2a42;
+  --muted: #676080;
+  --accent: #7a5fd0;
+  --accent-text: #5f45b5;
+  --accent-soft: #eee9fc;
+  --in: #1c7352;
+  --in-soft: #dcf3e7;
+  --in-bar: #74cba4;
+  --out: #ad3d2b;
+  --out-soft: #fde5e1;
+  --out-bar: #e58477;
 }
 
 @layer base {
@@ -102,13 +73,13 @@
     }
   }
   .btn-main {
-    @apply bg-accent text-on-fill;
+    @apply bg-accent-soft text-accent-text;
   }
   .btn-in {
-    @apply bg-in text-on-fill;
+    @apply bg-in-soft text-in;
   }
   .btn-out {
-    @apply bg-out text-on-fill;
+    @apply bg-out-soft text-out;
   }
   .btn-quiet {
     @apply bg-sunken text-ink;
@@ -124,7 +95,7 @@
     }
   }
   .panel {
-    @apply rounded-xl bg-surface;
+    @apply rounded-xl border border-line bg-surface;
   }
 }
 
@@ -136,7 +107,7 @@
   transition: opacity 200ms ease-out, translate 200ms ease-out, overlay 200ms allow-discrete,
     display 200ms allow-discrete;
   &::backdrop {
-    background: rgb(10 13 24 / 0.5);
+    background: rgb(47 42 66 / 0.28);
     opacity: 0;
     transition: opacity 200ms ease-out, overlay 200ms allow-discrete, display 200ms allow-discrete;
   }

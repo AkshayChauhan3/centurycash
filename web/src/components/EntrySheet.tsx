@@ -195,7 +195,7 @@ function EntryForm({
             <label
               key={kind}
               className={`btn px-2 has-focus-visible:outline-2 has-focus-visible:outline-accent-text ${
-                type === kind ? (kind === 'in' ? 'btn-in' : 'btn-out') : ''
+                type === kind ? `border border-current ${kind === 'in' ? 'btn-in' : 'btn-out'}` : ''
               }`}
             >
               <input
@@ -261,7 +261,7 @@ function EntryForm({
 
       {error !== null && <Problem>{explain(error)}</Problem>}
       {asking ? (
-        <div className="flex flex-col gap-3 rounded-lg bg-out-soft p-3">
+        <div className="flex flex-col gap-3 rounded-lg bg-sunken p-3">
           <p className="font-medium">{t('entry.delete_ask')}</p>
           <div className="flex flex-wrap gap-3">
             <button type="button" className="btn btn-out grow" disabled={busy} onClick={remove}>

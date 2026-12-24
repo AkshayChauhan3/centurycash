@@ -1,5 +1,5 @@
-# CenturyCash name and indigo theme
-Status: done | Last updated: 24 Dec 2026, 21:23 IST | Latest round: 🟩 UPDATE 2 | Open items: none
+# CenturyCash name and light theme
+Status: done | Last updated: 24 Dec 2026, 21:29 IST | Latest round: 🟧 UPDATE 3 | Open items: none
 
 Read now: nothing is needed from you.
 
@@ -7,6 +7,7 @@ Read now: nothing is needed from you.
 |---|---|---|---|
 | 🟦 UPDATE 1 | 24 Dec 2026, 21:21 IST | Your request | Whole file |
 | 🟩 UPDATE 2 | 24 Dec 2026, 21:23 IST | You chose B, built | D1, section 5 |
+| 🟧 UPDATE 3 | 24 Dec 2026, 21:29 IST | Your feedback: too much colour | D1, AC2, E2 to E4, section 5 |
 
 ## 1. Problem and scope
 🟦 **NEW · UPDATE 1** · 24 Dec 2026, 21:21 IST
@@ -24,7 +25,13 @@ Both use a soft lavender page, white panels, indigo buttons and an indigo panel 
 - A: white side menu. Lighter and quieter.
 - B (recommended): deep indigo side menu on computers. Stronger identity, and the white panels stand out. Phones look the same as A.
 
-**Your answer:** B
+**Your answer:** ~~B~~ <mark>Light and minimal: light menu, light purple accents, light green cash in, light red cash out</mark>
+
+🟧 **CHANGED · UPDATE 3** · 24 Dec 2026, 21:29 IST · because you asked for a light, minimal look
+
+- <mark>Dark mode is removed. The app stays light on every device.</mark>
+- <mark>Buttons use a pale fill with darker text of the same colour, so they stay readable.</mark>
+- <mark>The pale chart bars are close for some colour-blind people. Cash in goes up, cash out goes down, and the values are also shown as text and in a table.</mark>
 
 🟩 **CHANGED · UPDATE 2** · 24 Dec 2026, 21:23 IST · because of your answer to D1
 
@@ -39,7 +46,7 @@ Both use a soft lavender page, white panels, indigo buttons and an indigo panel 
 | ID | Check |
 |---|---|
 | AC1 | CenturyCash shows on login, the side menu, browser tabs, the phone home screen and in the guides |
-| AC2 | Indigo theme on every screen, in light and dark mode |
+| AC2 | ~~Indigo theme on every screen, in light and dark mode~~ <mark>Light purple theme on every screen, also when the device is in dark mode</mark> |
 | AC3 | All text passes contrast rules, and cash in and out stay distinct for colour-blind people |
 | AC4 | Existing logins and data still work |
 
@@ -48,9 +55,11 @@ Both use a soft lavender page, white panels, indigo buttons and an indigo panel 
 | ID | Case | Expected |
 |---|---|---|
 | E1 | Long name on a 320 px phone and in the side menu | Fits without cutting or sideways scrolling |
-| E2 | Total balance below zero on the indigo panel | The warning stays readable; red on indigo is not |
-| E3 | Dark mode | Its own indigo shades, not the light ones reversed |
-| E4 | Keyboard focus ring on the deep indigo menu | A light ring, because an indigo one would be invisible |
+| E2 | Total balance below zero on the ~~indigo~~ <mark>light purple</mark> panel | The warning stays readable<mark>, and a very large amount fits on a 320 px phone</mark> |
+| E3 | ~~Dark mode~~ <mark>Device set to dark mode</mark> | ~~Its own indigo shades, not the light ones reversed~~ <mark>Stays light</mark> |
+| E4 | ~~Keyboard focus ring on the deep indigo menu~~ | <mark>No longer applies; the menu is light</mark> |
+
+🟧 **CHANGED · UPDATE 3** · 24 Dec 2026, 21:29 IST · because you asked for a light, minimal look
 
 Not affected: money, dates, permissions, locking and stored data.
 
@@ -65,4 +74,6 @@ Not affected: money, dates, permissions, locking and stored data.
 
 🟩 **NEW · UPDATE 2** · 24 Dec 2026, 21:23 IST · All steps done. 30 web and 3 browser tests pass, covering AC1 to AC4 and E1 to E4. The accessibility check ran on every page in light and dark mode.
 
-**Undo:** one commit, so it can be reverted alone.
+🟧 **NEW · UPDATE 3** · 24 Dec 2026, 21:29 IST · Light theme built. 30 web and 3 browser tests pass, including the accessibility check on every page.
+
+**Undo:** each theme is one commit, so either can be reverted alone.

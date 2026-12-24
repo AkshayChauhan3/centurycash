@@ -166,24 +166,13 @@ export function Money({ paise, className = '' }: { paise: number; className?: st
   return <span className={`whitespace-nowrap ${className}`}>{formatMoney(paise)}</span>
 }
 
-export function Balance({
-  paise,
-  onBrand,
-  className = '',
-}: {
-  paise: number
-  /** On indigo, where red text cannot be read. */
-  onBrand?: boolean
-  className?: string
-}) {
+export function Balance({ paise, className = '' }: { paise: number; className?: string }) {
   const { t } = useI18n()
   return (
     <span className="inline-flex flex-col">
       <Money paise={paise} className={className} />
       {paise < 0 && (
-        <span
-          className={`inline-flex items-center gap-1 text-sm font-medium ${onBrand ? '' : 'text-out'}`}
-        >
+        <span className="inline-flex items-center gap-1 text-sm font-medium text-out">
           <CircleAlert size={16} aria-hidden />
           {t('below_zero')}
         </span>
@@ -212,7 +201,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         className="pointer-events-none fixed inset-x-4 bottom-24 z-20 flex justify-center md:inset-x-8 md:bottom-6 md:justify-end"
       >
         {message && (
-          <p className="rounded-lg bg-ink px-4 py-3 font-medium text-page">{t(message)}</p>
+          <p className="rounded-lg border border-line bg-surface px-4 py-3 font-medium shadow-lg shadow-ink/10">{t(message)}</p>
         )}
       </div>
     </ToastContext.Provider>

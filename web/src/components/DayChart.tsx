@@ -31,11 +31,11 @@ export function DayChart({ days }: { days: DashboardData['days'] }) {
       <figcaption className="flex flex-wrap items-baseline gap-x-5 gap-y-1" aria-live="polite">
         <span className="font-semibold">{formatDay(day.date, language)}</span>
         <span className="flex items-center gap-2">
-          <i className="size-3 shrink-0 rounded-sm bg-in" />
+          <i className="size-3 shrink-0 rounded-sm bg-in-bar" />
           {t('cash_in')} {formatMoney(day.in_paise)}
         </span>
         <span className="flex items-center gap-2">
-          <i className="size-3 shrink-0 rounded-sm bg-out" />
+          <i className="size-3 shrink-0 rounded-sm bg-out-bar" />
           {t('cash_out')} {formatMoney(day.out_paise)}
         </span>
       </figcaption>
@@ -54,9 +54,9 @@ export function DayChart({ days }: { days: DashboardData['days'] }) {
                 {index === picked && (
                   <rect x={index * SLOT} width={SLOT} height={HALF * 2} className="fill-sunken" />
                 )}
-                {row.in_paise > 0 && <path d={bar(x, height(row.in_paise), true)} className="fill-in" />}
+                {row.in_paise > 0 && <path d={bar(x, height(row.in_paise), true)} className="fill-in-bar" />}
                 {row.out_paise > 0 && (
-                  <path d={bar(x, height(row.out_paise), false)} className="fill-out" />
+                  <path d={bar(x, height(row.out_paise), false)} className="fill-out-bar" />
                 )}
               </g>
             )
