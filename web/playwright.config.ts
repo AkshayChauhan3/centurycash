@@ -4,7 +4,7 @@ import { ADMIN } from './e2e/admin.ts'
 
 // A separate local Firebase, API and web server, so these tests never touch your own data.
 const api = {
-  GOOGLE_CLOUD_PROJECT: 'demo-hisab',
+  GOOGLE_CLOUD_PROJECT: 'demo-hisab-e2e',
   FIRESTORE_EMULATOR_HOST: '127.0.0.1:8180',
   FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9199',
   ADMIN_USERNAME: ADMIN.username,
@@ -25,7 +25,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'firebase emulators:start --config firebase.e2e.json --project demo-hisab',
+      command: 'firebase emulators:start --config firebase.e2e.json --project demo-hisab-e2e',
       cwd: '..',
       url: 'http://127.0.0.1:8180',
       gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },

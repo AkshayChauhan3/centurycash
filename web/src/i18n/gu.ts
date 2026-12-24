@@ -92,7 +92,7 @@ export const gu: Texts = {
   'period.today': 'આજે',
   'period.month': 'આ મહિનો',
   'period.last_month': 'ગયો મહિનો',
-  'period.all': 'શરૂઆતથી અત્યાર સુધી',
+  'period.all': 'બધો સમય',
   'period.custom': 'તારીખ પસંદ કરો',
 
   'dash.accounts': 'ખાતાં',

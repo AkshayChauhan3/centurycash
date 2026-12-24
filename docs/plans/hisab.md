@@ -1,7 +1,7 @@
 # Hisab: cash in / cash out app
-Status: Stage 6 (Build), step 1.1 done, waiting for go-ahead | Last updated: 24 Dec 2026, 20:31 IST | Latest round: 🟦 UPDATE 7 | Open items: go-ahead for 1.2
+Status: Stage 6 (Build), built and tested on this computer, not online yet | Last updated: 24 Dec 2026, 20:56 IST | Latest round: 🟩 UPDATE 8 | Open items: phone speech test, Google Cloud setup
 
-Read now: the 🟦 UPDATE 7 tag in section 7. Nothing else changed.
+Read now: the ⚠️ box, then everything tagged 🟩 UPDATE 8.
 
 | Round | When | Why | What changed |
 |---|---|---|---|
@@ -12,11 +12,13 @@ Read now: the 🟦 UPDATE 7 tag in section 7. Nothing else changed.
 | 🟥 UPDATE 5 | 24 Dec 2026, 20:25 IST | Your answers to D1 to D6 and R1, Stage 4 | Section 6 (answers), E28, sections 7, 8, 9, 11, 12 |
 | 🟨 UPDATE 6 | 24 Dec 2026, 20:27 IST | Your answers to Q8 and Q9, Stage 5 dry run | Steps 1.2, 2.2, 3.2, 4.1, 5.2; E29; sections 8, 9, 10, 11, 12 |
 | 🟦 UPDATE 7 | 24 Dec 2026, 20:31 IST | Plan approved, step 1.1 built | Section 7 (step 1.1 result) |
+| 🟩 UPDATE 8 | 24 Dec 2026, 20:56 IST | You asked for all steps, admin login from env, and user PINs | D2, sections 7, 10 and 12 |
 
-> ## ⚠️ NEEDS YOUR ATTENTION (1 open)
+> ## ⚠️ NEEDS YOUR ATTENTION (2 open)
 > | ID | What I need | Where | My recommendation |
 > |---|---|---|---|
-> | — | Go-ahead for step 1.2, and a free Firebase project | Section 7 | Create the project on the free plan |
+> | 1.2 🔶 | Free Firebase project, then speak Gujarati on both phones | docs/deploy.md, part 1 | Do this first; it decides D3 |
+> | 5.2, 6.2 | Billing, Google Cloud CLI, deploy | docs/deploy.md, parts 2 to 6 | After the phone test |
 
 ## 1. Context and background
 🟦 **NEW · UPDATE 1** · 24 Dec 2026, 19:30 IST · Stage 1
@@ -186,6 +188,8 @@ The browser never talks to Firestore directly. Firestore rules refuse all direct
 
 **Your answer:** B
 
+🟩 **CHANGED · UPDATE 8** · 24 Dec 2026, 20:56 IST · because of your message: <mark>the admin username and password come from the API's env settings. Users get a username and a 6-digit PIN, because Firebase refuses shorter ones. A forgotten admin password is fixed by changing the setting.</mark>
+
 **D3 — answered: speech to text**
 - A (recommended): speech built into the browser. Free and little code. Risks: I found no documentation confirming Gujarati, iPhone sources conflict, and Firefox users must type. A small test page in S1 checks Gujarati on your real phones; if it fails, we switch to B.
 - B: Google Cloud Speech-to-Text through FastAPI. Gujarati is documented and it behaves the same on every phone. Needs billing and audio recording code. The published standard rate is 60 free minutes a month, then about $0.024 a minute; the rate for the Gujarati model still needs checking.
@@ -266,24 +270,38 @@ hisab/
 |---|---|---|---|
 | 1.1 ✅ | API and web projects, local Firebase, rules that refuse direct access | `api/app/main.py`, `web/`, `firebase.json`, `firestore.rules` | Web page shows "API connected"; direct Firestore read is refused |
 | 1.2 | Gujarati speech test page<mark>, put online on a free Firebase project. It holds no data</mark> | `web/src/pages/SpeechTest.tsx` | You speak in 3 languages on <mark>an Android phone and an iPhone, in the browser and from the home screen</mark>; we confirm D3 or switch to Google Cloud |
-| 1.3 | First admin command, login, role check | `api/app/auth.py`, `api/scripts/create_admin.py`, Login page | Admin logs in; request without a token gets 401 |
-| 1.4 | App layout, colours, fonts, 3 languages, Settings | `web/src/i18n/`, layout components | Language changes at once and is kept after login again |
-| 1.5 | Accounts: create, rename, opening balance, deactivate | `api/app/accounts.py`, Accounts page | "Shop Cash" with an opening balance |
-| 2.1 | Users: create, reset password, deactivate, assign accounts, balance switch | `api/app/users.py`, Users page | Ramesh sees only his accounts |
-| 2.2 | Add cash in and cash out<mark>; the user's access is checked inside the same transaction as the save</mark> | `api/app/entries.py`, entry form | ₹500 is saved once even on a double tap |
-| 2.3 | Entry list, totals, balance, user Home | `api/app/reports.py`, Home, My entries | Own totals only; balance follows the switch |
-| 3.1 | Edit, delete, change history | `entries.py`, entry details | Edit is recorded; an old version is refused |
-| 3.2 | Lock hisab with permanent confirm screen<mark>; the lock request carries the totals admin saw</mark> | `api/app/locks.py`, Accounts page | Locked entry cannot change, even for admin |
-| 4.1 | Admin entries page with filters | `reports.py`, Entries page, `firestore.indexes.json` | Totals match the filtered list<mark>; every filter also runs once on the real project with sample data</mark> |
-| 4.2 | Dashboard and 14-day chart | `reports.py`, Dashboard page | Numbers match entries counted by hand |
-| 5.1 | Microphone in the note field | `web/src/components/VoiceNote.tsx` | Gujarati note is spoken, corrected and saved |
-| 5.2 | ~~Firebase project,~~ billing, budget alert, speaker button | `api/app/speech.py` | Entry is read aloud, including a mixed-language one |
-| 6.1 | Interface, accessibility and motion review, then fixes | `web/src/` | Works by keyboard, at 360 px width, and with reduced motion |
-| 6.2 | Deploy to Cloud Run in Mumbai, installable web app | `Dockerfile`, `web/public/manifest.webmanifest` | Full example from section 2 on a real phone |
+| 1.3 ✅ | First admin command, login, role check | `api/app/auth.py`, `api/scripts/create_admin.py`, Login page | Admin logs in; request without a token gets 401 |
+| 1.4 ✅ | App layout, colours, fonts, 3 languages, Settings | `web/src/i18n/`, layout components | Language changes at once and is kept after login again |
+| 1.5 ✅ | Accounts: create, rename, opening balance, deactivate | `api/app/accounts.py`, Accounts page | "Shop Cash" with an opening balance |
+| 2.1 ✅ | Users: create, reset password, deactivate, assign accounts, balance switch | `api/app/users.py`, Users page | Ramesh sees only his accounts |
+| 2.2 ✅ | Add cash in and cash out<mark>; the user's access is checked inside the same transaction as the save</mark> | `api/app/entries.py`, entry form | ₹500 is saved once even on a double tap |
+| 2.3 ✅ | Entry list, totals, balance, user Home | `api/app/reports.py`, Home, My entries | Own totals only; balance follows the switch |
+| 3.1 ✅ | Edit, delete, change history | `entries.py`, entry details | Edit is recorded; an old version is refused |
+| 3.2 ✅ | Lock hisab with permanent confirm screen<mark>; the lock request carries the totals admin saw</mark> | `api/app/locks.py`, Accounts page | Locked entry cannot change, even for admin |
+| 4.1 🔶 | Admin entries page with filters | `reports.py`, Entries page, `firestore.indexes.json` | Totals match the filtered list<mark>; every filter also runs once on the real project with sample data</mark> |
+| 4.2 ✅ | Dashboard and 14-day chart | `reports.py`, Dashboard page | Numbers match entries counted by hand |
+| 5.1 ✅ | Microphone in the note field | `web/src/components/VoiceNote.tsx` | Gujarati note is spoken, corrected and saved |
+| 5.2 🔶 | ~~Firebase project,~~ billing, budget alert, speaker button | `api/app/speech.py` | Entry is read aloud, including a mixed-language one |
+| 6.1 🔶 | Interface, accessibility and motion review, then fixes | `web/src/` | Works by keyboard, at 360 px width, and with reduced motion |
+| 6.2 🔶 | Deploy to Cloud Run in Mumbai, installable web app | `Dockerfile`, `web/public/manifest.webmanifest` | Full example from section 2 on a real phone |
 
 🟨 **CHANGED · UPDATE 6** · 24 Dec 2026, 20:27 IST · 1.2 and 5.2 because of your answer to Q8; 2.2, 3.2 and 4.1 because of the dry run
 
 🟦 **NEW · UPDATE 7** · 24 Dec 2026, 20:31 IST · Step 1.1 done. API tests: 4 passed, including refused direct read and write with and without a login. The web page shows "API connected". Python 3.14 and Java work, so those two dry-run assumptions are proved.
+
+🟩 **NEW · UPDATE 8** · 24 Dec 2026, 20:56 IST · ✅ done, 🔶 built but one part needs you or a live project:
+
+| Step | Still open |
+|---|---|
+| 1.2 | Speaking on real phones. The page is `/voice-test` |
+| 4.1 | Checking the indexes on the real project: `scripts/check_live_queries.py` |
+| 5.2 | Hearing the real Google voices. Tested here only with a stand-in |
+| 6.1 | Automatic accessibility checks, 320 px width, keyboard and dark mode pass. No screen reader was tried |
+| 6.2 | The deploy itself. The container was not built here, because Docker is not running |
+
+**Tests:** 53 API, 30 web and 2 browser tests pass. Saving and locking at the same moment ran 50 times, and both sides won some.
+
+**Small changes from the plan:** browser tests are in `web/e2e`; an account that is not in use refuses edits as well as new entries.
 
 **You will need to do yourself:** ~~speak in step 1.2, and in 5.2 create the Firebase project and add the card.~~ <mark>In 1.2, create the free Firebase project, log in to the Firebase CLI, and speak on both phones. In 5.2, turn on billing with your card and install and log in to the Google Cloud CLI.</mark> I never need your card details or passwords.
 
@@ -401,7 +419,7 @@ There is no code yet, so "checked" means checked on this machine or in the offic
 | Q7 | No Firebase project yet; start on the local copy | Nothing to pay or set up at the start |
 | — | Totals are added up by Firestore, not stored | Simplest, and cannot disagree with entries (🟪 UPDATE 4) |
 | D1 | React, TypeScript, Vite, Tailwind | Voice, animation and instant language switching need it |
-| D2 | Username and password made by admin; admin uses a real email | Staff need no email |
+| D2 | ~~Username and password made by admin; admin uses a real email~~ <mark>Users: username and 6-digit PIN. Admin: username and password from env (🟩 UPDATE 8)</mark> | Your request; staff need no email |
 | D3 | Browser speech to text, tested on real phones in step 1.2; Google Cloud if Gujarati fails | Free if it works, and we learn early |
 | D4 | Google Cloud voices for reading aloud | Gujarati works on every device |
 | D5 | One Cloud Run service in Mumbai | One deploy, one address |

@@ -194,6 +194,17 @@ test('languages change at once and stay after a new login', async ({ page }) => 
     await page.waitForLoadState('networkidle')
     await inspect(page, name)
   }
+  // The smallest supported screen, by keyboard only: open, close, and focus comes back.
+  await page.setViewportSize({ width: 320, height: 640 })
+  const add = page.getByRole('button', { name: 'ખાતું ઉમેરો' })
+  await add.focus()
+  await page.keyboard.press('Enter')
+  await expect(sheet(page)).toBeVisible()
+  await inspect(page, 'phone-320-account-gu')
+  await page.keyboard.press('Escape')
+  await expect(sheet(page)).toHaveCount(0)
+  await expect(add).toBeFocused()
+
   await go(page, 'સેટિંગ')
   await page.getByRole('button', { name: 'લૉગ આઉટ' }).click()
   await expect(page.getByLabel('યુઝરનેમ')).toBeVisible() // Logout has finished.

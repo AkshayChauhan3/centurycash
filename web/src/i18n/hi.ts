@@ -92,7 +92,7 @@ export const hi: Texts = {
   'period.today': 'आज',
   'period.month': 'यह महीना',
   'period.last_month': 'पिछला महीना',
-  'period.all': 'शुरू से अब तक',
+  'period.all': 'पूरा समय',
   'period.custom': 'तारीख चुनें',
 
   'dash.accounts': 'खाते',

@@ -1,0 +1,11 @@
+**
+!web
+!api
+**/node_modules
+**/dist
+**/.venv
+**/.env*
+**/__pycache__
+**/tests
+**/e2e
+**/test-results
