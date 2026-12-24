@@ -32,7 +32,3 @@ cd web && npm run test:api            # inside the API and backups, needs the sa
 cd web && npm test                    # screens and languages
 cd web && npm run e2e                 # whole app in Chrome, starts its own Firebase
 ```
-
-## Put it online and make backups
-
-See [docs/deploy.md](docs/deploy.md).
