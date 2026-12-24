@@ -1,9 +1,147 @@
-"""Tests always use the local Firebase. "demo-" projects can never reach a real one."""
+"""Tests use their own project in the local Firebase, so they never touch the data
+you try by hand. A "demo-" project can never reach a real one."""
 
 import os
+from pathlib import Path
+from uuid import uuid4
 
-PROJECT = "demo-hisab"
+# One project per run, so test files can run at the same time.
+PROJECT = f"demo-hisab-test-{os.getpid()}"
+os.environ.update(
+    GOOGLE_CLOUD_PROJECT=PROJECT,
+    FIRESTORE_EMULATOR_HOST="127.0.0.1:8080",
+    FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099",
+    ADMIN_USERNAME="owner",
+    ADMIN_PASSWORD="owner-password",
+)
 
-os.environ["GOOGLE_CLOUD_PROJECT"] = PROJECT
-os.environ["FIRESTORE_EMULATOR_HOST"] = "127.0.0.1:8080"
-os.environ["FIREBASE_AUTH_EMULATOR_HOST"] = "127.0.0.1:9099"
+import httpx  # noqa: E402
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.auth import ensure_admin, login_email  # noqa: E402
+from app.main import app  # noqa: E402
+
+FIRESTORE = "http://127.0.0.1:8080"
+AUTH = "http://127.0.0.1:9099"
+RULES = Path(__file__).parents[2] / "firestore.rules"
+http = TestClient(app)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def rules():
+    files = [{"name": "firestore.rules", "content": RULES.read_text()}]
+    httpx.put(
+        f"{FIRESTORE}/emulator/v1/projects/{PROJECT}:securityRules",
+        json={"rules": {"files": files}},
+    ).raise_for_status()
+
+
+@pytest.fixture(autouse=True)
+def empty_firebase():
+    httpx.delete(
+        f"{FIRESTORE}/emulator/v1/projects/{PROJECT}/databases/(default)/documents"
+    ).raise_for_status()
+    httpx.delete(f"{AUTH}/emulator/v1/projects/{PROJECT}/accounts").raise_for_status()
+    ensure_admin()
+
+
+def ask_firebase(action: str, email: str, password: str) -> str | None:
+    """Log in or sign up like a browser. The header picks the test project."""
+    response = httpx.post(
+        f"{AUTH}/identitytoolkit.googleapis.com/v1/accounts:{action}",
+        params={"key": "local"},
+        headers={"Authorization": "Bearer owner"},
+        json={
+            "email": email,
+            "password": password,
+            "returnSecureToken": True,
+            "targetProjectId": PROJECT,
+        },
+    )
+    return response.json().get("idToken")
+
+
+def sign_in(username: str, password: str) -> str | None:
+    return ask_firebase("signInWithPassword", login_email(username), password)
+
+
+class Person:
+    """Someone logged in, with short helpers for the API."""
+
+    def __init__(self, username: str, password: str, id: str = "admin"):
+        self.id = id
+        self.headers = {"Authorization": f"Bearer {sign_in(username, password)}"}
+
+    def call(self, method: str, path: str, **options):
+        return http.request(method, f"/api{path}", headers=self.headers, **options)
+
+    def ok(self, method: str, path: str, **options):
+        response = self.call(method, path, **options)
+        assert response.is_success, response.text
+        return response.json()
+
+    def refused(self, code: str, method: str, path: str, **options) -> dict:
+        response = self.call(method, path, **options)
+        assert response.is_error, response.text
+        assert response.json()["code"] == code
+        return response.json()
+
+    def entry(self, account: str, amount=50000, type="out", date="2026-01-10", **more):
+        return {
+            "id": str(uuid4()),
+            "account_id": account,
+            "type": type,
+            "amount_paise": amount,
+            "date": date,
+            "note": "",
+            **more,
+        }
+
+    def add(self, account: str, *args, **more) -> dict:
+        return self.ok("POST", "/entries", json=self.entry(account, *args, **more))
+
+    def edit(self, entry: dict, **changes) -> tuple:
+        body = {k: v for k, v in entry.items() if k not in ("id", "user_id")}
+        return "PATCH", f"/entries/{entry['id']}", {"json": {**body, **changes}}
+
+
+@pytest.fixture
+def admin() -> Person:
+    return Person("owner", "owner-password")
+
+
+@pytest.fixture
+def shop(admin) -> str:
+    body = {"name": "Shop Cash", "opening_balance_paise": 100000}
+    return admin.ok("POST", "/accounts", json=body)["id"]
+
+
+@pytest.fixture
+def home(admin) -> str:
+    return admin.ok("POST", "/accounts", json={"name": "Home Cash"})["id"]
+
+
+@pytest.fixture
+def staff(admin):
+    def create(username: str, accounts: dict) -> Person:
+        body = {
+            "name": username.title(),
+            "username": username,
+            "pin": "123456",
+            "accounts": accounts,
+        }
+        user = admin.ok("POST", "/users", json=body)
+        return Person(username, "123456", user["id"])
+
+    return create
+
+
+@pytest.fixture
+def ramesh(staff, shop) -> Person:
+    return staff("ramesh", {shop: {"can_see_balance": False}})
+
+
+@pytest.fixture
+def meena(staff, shop) -> Person:
+    return staff("meena", {shop: {"can_see_balance": False}})

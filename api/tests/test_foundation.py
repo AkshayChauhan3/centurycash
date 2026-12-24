@@ -1,23 +1,19 @@
 import httpx
 import pytest
+from conftest import FIRESTORE, PROJECT
 from fastapi.testclient import TestClient
 
 from app.firebase import get_db
 from app.main import app
 
 DOCS = (
-    "http://127.0.0.1:8080/v1/projects/demo-hisab/databases/(default)/documents"
+    f"{FIRESTORE}/v1/projects/{PROJECT}/databases/(default)/documents"
 )
 
 
 @pytest.fixture
-def login_token() -> str:
-    response = httpx.post(
-        "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp",
-        params={"key": "local"},
-        json={"returnSecureToken": True},
-    )
-    return response.raise_for_status().json()["idToken"]
+def login_token(admin) -> str:
+    return admin.headers["Authorization"].removeprefix("Bearer ")
 
 
 def test_health():

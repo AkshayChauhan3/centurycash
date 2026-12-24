@@ -32,5 +32,5 @@ Open http://localhost:5173.
 With the local Firebase running:
 
 ```sh
-cd api && uv run pytest
+cd api && uv run python -m pytest
 ```
