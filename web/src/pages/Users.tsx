@@ -1,8 +1,9 @@
-import { KeyRound, Pencil, Plus } from 'lucide-react'
+import { KeyRound, NotebookText, Pencil, Plus } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
+import { Link } from 'react-router'
 import { type Access, type Account, api, type User } from '../api'
 import { Check, Empty, Field, focusFirstMistake, Problem, Sheet, useToast, Waiting } from '../components/ui'
-import { type Key, type Language, languages, useI18n } from '../i18n'
+import { type Key, useI18n } from '../i18n'
 import { useData } from '../useData'
 
 type Open = { kind: 'edit'; user: User | null } | { kind: 'pin'; user: User }
@@ -56,7 +57,12 @@ export function UsersPage() {
                   <ul className="flex flex-col gap-1">
                     {assigned.map((row) => (
                       <li key={row.id} className="flex flex-wrap gap-x-2">
-                        <span className="wrap-anywhere">{row.name}</span>
+                        <Link
+                          to={`/entries?account_id=${encodeURIComponent(row.id)}`}
+                          className="wrap-anywhere underline decoration-line underline-offset-4 hover:decoration-accent"
+                        >
+                          {row.name}
+                        </Link>
                         {user.accounts[row.id].can_see_balance && (
                           <span className="text-muted">({t('user.sees_balance')})</span>
                         )}
@@ -66,7 +72,14 @@ export function UsersPage() {
                 ) : (
                   <p className="text-muted">{t('user.no_accounts')}</p>
                 )}
-                <div className="mt-auto flex flex-wrap gap-3">
+                <div className="mt-auto flex flex-wrap gap-2">
+                  <Link
+                    to={`/entries?user_id=${encodeURIComponent(user.id)}`}
+                    className="btn btn-quiet grow"
+                  >
+                    <NotebookText size={18} aria-hidden />
+                    {t('user.view_entries')}
+                  </Link>
                   <button
                     type="button"
                     className="btn btn-quiet grow"
@@ -143,12 +156,11 @@ function UserSheet({
   onClose: () => void
   onSaved: () => void
 }) {
-  const { t, explain, language } = useI18n()
+  const { t, explain } = useI18n()
   const toast = useToast()
   const [name, setName] = useState(user?.name ?? '')
   const [username, setUsername] = useState('')
   const [pin, setPin] = useState('')
-  const [userLanguage, setUserLanguage] = useState<Language>(language)
   const [access, setAccess] = useState<Access>(user?.accounts ?? {})
   const [active, setActive] = useState(user?.active ?? true)
   const [mistakes, setMistakes] = useState<{ name?: Key; username?: Key; pin?: Key }>({})
@@ -173,7 +185,7 @@ function UserSheet({
     try {
       if (user) await api.patch(`/users/${user.id}`, { name, active, accounts: access })
       else {
-        await api.post('/users', { name, username, pin, accounts: access, language: userLanguage })
+        await api.post('/users', { name, username, pin, accounts: access, language: 'en' })
       }
       toast('user.saved')
       onSaved()
@@ -224,22 +236,6 @@ function UserSheet({
                 )}
               </Field>
               <PinField label={t('user.pin')} value={pin} mistake={mistakes.pin} onChange={setPin} />
-              <Field label={t('user.language')}>
-                {(input) => (
-                  <select
-                    {...input}
-                    className="input"
-                    value={userLanguage}
-                    onChange={(event) => setUserLanguage(event.target.value as Language)}
-                  >
-                    {Object.entries(languages).map(([code, text]) => (
-                      <option key={code} value={code}>
-                        {text}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </Field>
             </>
           )}
           <fieldset>

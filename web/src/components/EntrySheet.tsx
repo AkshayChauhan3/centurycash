@@ -1,4 +1,6 @@
-import { type FormEvent, useState } from 'react'
+import { ExternalLink, Plus } from 'lucide-react'
+import { type FormEvent, useId, useState } from 'react'
+import { Link } from 'react-router'
 import {
   type Account,
   api,
@@ -6,6 +8,7 @@ import {
   type EntryChange,
   type EntryContent,
   type EntryType,
+  STANDALONE_ACCOUNT_ID,
 } from '../api'
 import {
   addDays,
@@ -22,9 +25,8 @@ import { type Key, useI18n } from '../i18n'
 import { useMe } from '../session'
 import { useData } from '../useData'
 import { Field, focusFirstMistake, Money, Problem, Sheet, useToast } from './ui'
-import { VoiceNote } from './VoiceNote'
 
-export type SheetTarget = { type: EntryType } | { entry: Entry }
+export type SheetTarget = { type: EntryType; accountId?: string } | { entry: Entry }
 
 type Props = {
   target: SheetTarget
@@ -33,19 +35,58 @@ type Props = {
   onClose: () => void
   /** Called with the entry after a save, or null after a delete. */
   onChanged: (entry: Entry | null) => void
+  /** Called when an admin creates a new account right inside this sheet. */
+  onAccountCreated?: () => void
 }
 
-export function EntrySheet({ target, accounts, accountName, onClose, onChanged }: Props) {
+export function EntrySheet({
+  target,
+  accounts,
+  accountName,
+  onClose,
+  onChanged,
+  onAccountCreated,
+}: Props) {
   const { t } = useI18n()
   const entry = 'entry' in target ? target.entry : null
   const type = 'entry' in target ? target.entry.type : target.type
+  const startAccountId = 'entry' in target ? target.entry.account_id : target.accountId
+  const isStandalone = entry?.account_id === STANDALONE_ACCOUNT_ID
   const title = entry ? t('entry.edit') : t(type === 'in' ? 'entry.add_in' : 'entry.add_out')
-  const account = entry && accounts.find((row) => row.id === entry.account_id)
-  const locked = !!entry && !!account?.locked_through && entry.date <= account.locked_through
-  const closed = !!entry && (locked || !account?.active)
+  const account = entry && !isStandalone ? accounts.find((row) => row.id === entry.account_id) : undefined
+  const locked = !!entry && !isStandalone && !!account?.locked_through && entry.date <= account.locked_through
+  const closed = !!entry && !isStandalone && (locked || !account?.active)
+
+  const activeAccounts = accounts.filter((row) => row.active)
+  const [date, setDate] = useState(entry?.date ?? today())
+  const [dateMistake, setDateMistake] = useState<Key>()
+  const [lockedThrough, setLockedThrough] = useState<string | null>(
+    () => activeAccounts.find((row) => row.id === startAccountId)?.locked_through ?? null,
+  )
+  const dateId = useId()
+
+  // Single mandatory Date control rendered right beside the title ("Add credit" / "Add debit" / "Edit entry").
+  const dateControl = !closed ? (
+    <input
+      id={dateId}
+      name="date"
+      type="date"
+      required
+      aria-label={t('entry.date')}
+      aria-invalid={dateMistake ? true : undefined}
+      className="min-h-9 rounded-lg border border-control bg-surface px-2.5 py-1 text-sm font-medium text-ink aria-invalid:border-out"
+      min={lockedThrough ? addDays(lockedThrough, 1) : FIRST_DAY}
+      max={today()}
+      value={date}
+      onChange={(event) => {
+        setDate(event.target.value)
+        if (dateMistake) setDateMistake(undefined)
+      }}
+    />
+  ) : undefined
 
   return (
-    <Sheet title={title} onClose={onClose}>
+    <Sheet title={title} headerExtra={dateControl} onClose={onClose}>
       {(close) => (
         <div className="flex flex-col gap-6">
           {entry && closed ? (
@@ -54,12 +95,39 @@ export function EntrySheet({ target, accounts, accountName, onClose, onChanged }
             <EntryForm
               entry={entry}
               startType={type}
-              accounts={accounts.filter((row) => row.active)}
+              startAccountId={startAccountId}
+              accounts={activeAccounts}
+              date={date}
+              dateId={dateId}
+              dateMistake={dateMistake}
+              onDateMistake={setDateMistake}
+              onLockedChange={setLockedThrough}
+              onAccountCreated={onAccountCreated}
               onDone={(saved) => {
                 onChanged(saved)
                 close()
               }}
             />
+          )}
+          {entry && (
+            <div className="flex flex-wrap gap-3 border-t border-line pt-3 text-sm">
+              <Link
+                to={`/entries?account_id=${encodeURIComponent(entry.account_id)}`}
+                onClick={close}
+                className="inline-flex items-center gap-1 font-medium text-accent-text hover:underline"
+              >
+                {t('entry.view_account')}
+                <ExternalLink size={14} aria-hidden />
+              </Link>
+              <Link
+                to={`/reports?account_id=${encodeURIComponent(entry.account_id)}`}
+                onClick={close}
+                className="inline-flex items-center gap-1 font-medium text-accent-text hover:underline"
+              >
+                {t('entry.view_report')}
+                <ExternalLink size={14} aria-hidden />
+              </Link>
+            </div>
           )}
           {entry && entry.version > 1 && <History entry={entry} accountName={accountName} />}
         </div>
@@ -81,7 +149,6 @@ function ClosedEntry({
   const rows: [Key, string][] = [
     ['entry.account', accountName(entry.account_id)],
     ['entry.date', formatDay(entry.date, language)],
-    ['entry.note', entry.note || t('entry.no_note')],
   ]
   return (
     <>
@@ -107,37 +174,104 @@ function ClosedEntry({
   )
 }
 
-type Mistakes = Partial<Record<'amount' | 'account' | 'date', Key>>
+type Mistakes = Partial<Record<'amount' | 'account' | 'expenseName', Key>>
 
 function EntryForm({
   entry,
   startType,
+  startAccountId,
   accounts,
+  date,
+  dateId,
+  dateMistake,
+  onDateMistake,
+  onLockedChange,
+  onAccountCreated,
   onDone,
 }: {
   entry: Entry | null
   startType: EntryType
+  startAccountId?: string
   accounts: Account[]
+  date: string
+  dateId: string
+  dateMistake?: Key
+  onDateMistake: (mistake?: Key) => void
+  onLockedChange: (lockedThrough: string | null) => void
+  onAccountCreated?: () => void
   onDone: (entry: Entry | null) => void
 }) {
   const { t, explain } = useI18n()
-  const me = useMe()
+  const isAdmin = useMe().role === 'admin'
   const toast = useToast()
-  // One id per form: sending it again after a failure can never save twice.
+  const accountSelectId = useId()
   const [id] = useState(() => entry?.id ?? crypto.randomUUID())
   const [type, setType] = useState(startType)
   const [amount, setAmount] = useState(entry ? amountInput(entry.amount_paise) : '')
+  const [extraAccounts, setExtraAccounts] = useState<Account[]>([])
+  const allAccounts = [
+    ...accounts,
+    ...extraAccounts.filter((item) => !accounts.some((a) => a.id === item.id)),
+  ]
   const [accountId, setAccountId] = useState(
-    entry?.account_id ?? (accounts.length === 1 ? accounts[0].id : ''),
+    entry?.account_id ??
+      startAccountId ??
+      (allAccounts.length === 0 ? STANDALONE_ACCOUNT_ID : allAccounts.length === 1 ? allAccounts[0].id : STANDALONE_ACCOUNT_ID),
   )
-  const [date, setDate] = useState(entry?.date ?? today())
-  const [note, setNote] = useState(entry?.note ?? '')
+  const [expenseName, setExpenseName] = useState(entry?.expense_name ?? '')
   const [mistakes, setMistakes] = useState<Mistakes>({})
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
 
-  const locked = accounts.find((row) => row.id === accountId)?.locked_through
+  // Inline "New account" creator inside the Account section (admins only).
+  const [addingAccount, setAddingAccount] = useState(false)
+  const [newAccountName, setNewAccountName] = useState('')
+  const [accountCreateError, setAccountCreateError] = useState<unknown>(null)
+  const [creatingAccount, setCreatingAccount] = useState(false)
+
+  const isStandalone = accountId === STANDALONE_ACCOUNT_ID
+
+  function selectAccount(nextId: string) {
+    setAccountId(nextId)
+    setMistakes((prev) => ({ ...prev, account: undefined, expenseName: undefined }))
+    if (nextId === STANDALONE_ACCOUNT_ID) onLockedChange(null)
+    else onLockedChange(allAccounts.find((row) => row.id === nextId)?.locked_through ?? null)
+  }
+
+  async function createAccount() {
+    const trimmed = newAccountName.trim()
+    if (!trimmed) {
+      setAccountCreateError(new Error('name'))
+      return
+    }
+    setCreatingAccount(true)
+    setAccountCreateError(null)
+    try {
+      const created = await api.post<{ id: string }>('/accounts', {
+        name: trimmed,
+        opening_balance_paise: 0,
+      })
+      const newRow: Account = {
+        id: created.id,
+        name: trimmed,
+        active: true,
+        locked_through: null,
+        opening_balance_paise: 0,
+      }
+      setExtraAccounts((prev) => [...prev, newRow])
+      setAccountId(created.id)
+      onLockedChange(null)
+      setNewAccountName('')
+      setAddingAccount(false)
+      toast('account.saved')
+      onAccountCreated?.()
+    } catch (problem) {
+      setAccountCreateError(problem)
+    } finally {
+      setCreatingAccount(false)
+    }
+  }
 
   async function run(work: () => Promise<void>) {
     if (busy) return
@@ -159,16 +293,21 @@ function EntryForm({
     if (!paise) found.amount = 'error.amount'
     else if (paise > MAX_PAISE) found.amount = 'error.amount_max'
     if (!accountId) found.account = 'error.account'
-    if (!date || date > today() || date < FIRST_DAY) found.date = 'error.date'
+    if (isStandalone && !expenseName.trim()) found.expenseName = 'error.expense_name'
+    const badDate = !date || date > today() || date < FIRST_DAY ? 'error.date' : undefined
     setMistakes(found)
+    onDateMistake(badDate)
     if (!paise || Object.keys(found).length) return focusFirstMistake(event.currentTarget)
+    if (badDate) return document.getElementById(dateId)?.focus()
 
+    // Preserve any historical note on existing entries when editing; new entries leave it empty.
     const content: EntryContent = {
       account_id: accountId,
+      ...(isStandalone && { expense_name: expenseName.trim() }),
       type,
       amount_paise: paise,
       date,
-      note: note.trim(),
+      note: entry?.note ?? '',
     }
     void run(async () => {
       const saved = entry
@@ -188,6 +327,11 @@ function EntryForm({
 
   return (
     <form onSubmit={save} noValidate className="flex flex-col gap-4">
+      {dateMistake && (
+        <p role="alert" className="text-sm font-medium text-out">
+          {t(dateMistake)}
+        </p>
+      )}
       {entry && (
         <fieldset className="grid grid-cols-2 gap-1 rounded-lg bg-sunken p-1">
           <legend className="sr-only">{t('entry.type')}</legend>
@@ -218,46 +362,119 @@ function EntryForm({
             className="input py-3 text-3xl font-semibold"
             inputMode="decimal"
             autoComplete="off"
-            // Opening "Add cash" is a request to type the amount.
             autoFocus={!entry}
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
           />
         )}
       </Field>
-      <Field label={t('entry.account')} error={mistakes.account && t(mistakes.account)}>
-        {(input) => (
-          <select
-            {...input}
-            name="account"
-            className="input"
-            value={accountId}
-            onChange={(event) => setAccountId(event.target.value)}
-          >
-            {accounts.length !== 1 && <option value="">{t('entry.choose_account')}</option>}
-            {accounts.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.name}
-              </option>
-            ))}
-          </select>
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor={accountSelectId} className="font-medium">
+            {t('entry.account')}
+          </label>
+          {isAdmin && !addingAccount && (
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 text-sm font-semibold text-accent-text hover:underline"
+              onClick={() => {
+                setAddingAccount(true)
+                setAccountCreateError(null)
+              }}
+            >
+              <Plus size={15} aria-hidden />
+              {t('entry.new_expense')}
+            </button>
+          )}
+        </div>
+        <select
+          id={accountSelectId}
+          name="account"
+          className="input"
+          aria-invalid={mistakes.account ? true : undefined}
+          value={accountId}
+          onChange={(event) => selectAccount(event.target.value)}
+        >
+          <option value={STANDALONE_ACCOUNT_ID}>{t('account.standalone_option')}</option>
+          {allAccounts.map((row) => (
+            <option key={row.id} value={row.id}>
+              {row.name}
+            </option>
+          ))}
+        </select>
+        {mistakes.account && <p className="text-sm font-medium text-out">{t(mistakes.account)}</p>}
+        {isAdmin && addingAccount && (
+          <div className="mt-1 flex flex-col gap-2 rounded-lg border border-line bg-sunken p-3">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                className="input"
+                maxLength={60}
+                autoComplete="off"
+                placeholder={t('entry.new_expense_placeholder')}
+                aria-label={t('entry.new_expense')}
+                value={newAccountName}
+                onChange={(event) => {
+                  setNewAccountName(event.target.value)
+                  if (accountCreateError) setAccountCreateError(null)
+                }}
+              />
+              <button
+                type="button"
+                className="btn btn-main shrink-0"
+                disabled={creatingAccount}
+                onClick={() => void createAccount()}
+              >
+                {t('entry.create_expense')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-quiet shrink-0"
+                disabled={creatingAccount}
+                onClick={() => {
+                  setAddingAccount(false)
+                  setNewAccountName('')
+                  setAccountCreateError(null)
+                }}
+              >
+                {t('cancel')}
+              </button>
+            </div>
+            {accountCreateError !== null && (
+              <p role="alert" className="text-sm font-medium text-out">
+                {accountCreateError instanceof Error && accountCreateError.message === 'name'
+                  ? t('error.name')
+                  : explain(accountCreateError)}
+              </p>
+            )}
+          </div>
         )}
-      </Field>
-      <Field label={t('entry.date')} error={mistakes.date && t(mistakes.date)}>
-        {(input) => (
-          <input
-            {...input}
-            name="date"
-            type="date"
-            className="input"
-            min={locked ? addDays(locked, 1) : FIRST_DAY}
-            max={today()}
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-          />
-        )}
-      </Field>
-      <VoiceNote value={note} onChange={setNote} startLanguage={me.voice_lang} />
+      </div>
+
+      {isStandalone && (
+        <Field
+          label={t('account.expense_name')}
+          hint={t('account.standalone_hint')}
+          error={mistakes.expenseName && t(mistakes.expenseName)}
+        >
+          {(input) => (
+            <input
+              {...input}
+              name="expense-name"
+              type="text"
+              className="input"
+              maxLength={60}
+              autoComplete="off"
+              placeholder={t('account.expense_name_placeholder')}
+              value={expenseName}
+              onChange={(event) => {
+                setExpenseName(event.target.value)
+                if (mistakes.expenseName) setMistakes((prev) => ({ ...prev, expenseName: undefined }))
+              }}
+            />
+          )}
+        </Field>
+      )}
 
       {error !== null && <Problem>{explain(error)}</Problem>}
       {asking ? (
@@ -316,9 +533,11 @@ function History({ entry, accountName }: { entry: Entry; accountName: (id: strin
               {t('entry.was', {
                 amount: `${t(change.before.type === 'in' ? 'cash_in' : 'cash_out')} ${formatMoney(change.before.amount_paise)}`,
                 date: formatDay(change.before.date, language),
-                account: accountName(change.before.account_id),
+                account:
+                  change.before.account_id === STANDALONE_ACCOUNT_ID
+                    ? change.before.expense_name || t('account.standalone_short')
+                    : accountName(change.before.account_id),
               })}
-              {change.before.note && ` · ${change.before.note}`}
             </p>
           </li>
         ))}

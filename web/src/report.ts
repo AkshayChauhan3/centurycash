@@ -87,11 +87,9 @@ export type ExcelLabels = {
   transactions: string
   colDate: string
   colLedger: string
-  colNote: string
   colDebit: string
   colCredit: string
   total: string
-  noNote: string
 }
 
 export type ExcelReportInput = {
@@ -102,6 +100,7 @@ export type ExcelReportInput = {
   userLabel?: string
   generatedLabel: string
   accountName: (id: string) => string
+  ledgerEntryLabel?: (entry: Entry) => string
   language: string
   labels: ExcelLabels
 }
@@ -121,26 +120,23 @@ export function buildExcelRows(input: ExcelReportInput): Row[] {
         fontSize: 14,
         textColor: '#2f2a42',
         backgroundColor: '#eee9fc',
-        columnSpan: 5,
+        columnSpan: 4,
         height: 26,
         alignVertical: 'center',
       },
       null,
       null,
       null,
-      null,
     ],
     [
       { value: labels.ledger, type: String, fontWeight: 'bold', textColor: '#676080' },
-      { value: ledgerLabel, type: String, columnSpan: 4 },
-      null,
+      { value: ledgerLabel, type: String, columnSpan: 3 },
       null,
       null,
     ],
     [
       { value: labels.period, type: String, fontWeight: 'bold', textColor: '#676080' },
-      { value: periodLabel, type: String, columnSpan: 4 },
-      null,
+      { value: periodLabel, type: String, columnSpan: 3 },
       null,
       null,
     ],
@@ -149,8 +145,7 @@ export function buildExcelRows(input: ExcelReportInput): Row[] {
   if (userLabel) {
     rows.push([
       { value: labels.user ?? 'User', type: String, fontWeight: 'bold', textColor: '#676080' },
-      { value: userLabel, type: String, columnSpan: 4 },
-      null,
+      { value: userLabel, type: String, columnSpan: 3 },
       null,
       null,
     ])
@@ -158,8 +153,7 @@ export function buildExcelRows(input: ExcelReportInput): Row[] {
 
   rows.push(
     [
-      { value: generatedLabel, type: String, textColor: '#676080', fontStyle: 'italic', columnSpan: 5 },
-      null,
+      { value: generatedLabel, type: String, textColor: '#676080', fontStyle: 'italic', columnSpan: 4 },
       null,
       null,
       null,
@@ -170,7 +164,6 @@ export function buildExcelRows(input: ExcelReportInput): Row[] {
       { value: `${labels.totalCredit} (₹)`, type: String, fontWeight: 'bold', backgroundColor: '#dcf3e7', textColor: '#1c7352' },
       { value: `${labels.netExpense} (₹)`, type: String, fontWeight: 'bold', backgroundColor: '#eee9fc', textColor: '#5f45b5' },
       { value: labels.transactions, type: String, fontWeight: 'bold', backgroundColor: '#f5f2fd', textColor: '#2f2a42' },
-      null,
     ],
     [
       {
@@ -213,13 +206,11 @@ export function buildExcelRows(input: ExcelReportInput): Row[] {
         bottomBorderStyle: 'thin',
         bottomBorderColor: '#ebe6f8',
       },
-      null,
     ],
     [],
     [
       { value: labels.colDate, type: String, fontWeight: 'bold', backgroundColor: '#f5f2fd', bottomBorderStyle: 'thin', bottomBorderColor: '#8d84a8' },
       { value: labels.colLedger, type: String, fontWeight: 'bold', backgroundColor: '#f5f2fd', bottomBorderStyle: 'thin', bottomBorderColor: '#8d84a8' },
-      { value: labels.colNote, type: String, fontWeight: 'bold', backgroundColor: '#f5f2fd', bottomBorderStyle: 'thin', bottomBorderColor: '#8d84a8' },
       { value: `${labels.colDebit} (₹)`, type: String, fontWeight: 'bold', align: 'right', backgroundColor: '#f5f2fd', bottomBorderStyle: 'thin', bottomBorderColor: '#8d84a8' },
       { value: `${labels.colCredit} (₹)`, type: String, fontWeight: 'bold', align: 'right', backgroundColor: '#f5f2fd', bottomBorderStyle: 'thin', bottomBorderColor: '#8d84a8' },
     ],
@@ -227,10 +218,12 @@ export function buildExcelRows(input: ExcelReportInput): Row[] {
 
   for (const entry of entries) {
     const isDebit = entry.type === 'out'
+    const ledgerText = input.ledgerEntryLabel
+      ? input.ledgerEntryLabel(entry)
+      : accountName(entry.account_id)
     rows.push([
       { value: formatDay(entry.date, language), type: String },
-      { value: accountName(entry.account_id), type: String, wrap: true },
-      { value: entry.note || labels.noNote, type: String, wrap: true },
+      { value: ledgerText, type: String, wrap: true },
       isDebit
         ? { value: paiseToRupees(entry.amount_paise), type: Number, format: MONEY_FORMAT, textColor: '#ad3d2b', align: 'right' }
         : null,
@@ -245,15 +238,6 @@ export function buildExcelRows(input: ExcelReportInput): Row[] {
       value: labels.total,
       type: String,
       fontWeight: 'bold',
-      backgroundColor: '#f5f2fd',
-      topBorderStyle: 'thin',
-      topBorderColor: '#8d84a8',
-      bottomBorderStyle: 'double',
-      bottomBorderColor: '#8d84a8',
-    },
-    {
-      value: '',
-      type: String,
       backgroundColor: '#f5f2fd',
       topBorderStyle: 'thin',
       topBorderColor: '#8d84a8',
@@ -307,11 +291,10 @@ export async function exportReportExcel(input: ExcelReportInput, fileBaseName: s
     sheet: 'Expense Report',
     orientation: 'landscape',
     columns: [
-      { width: 16 },
-      { width: 24 },
-      { width: 38 },
-      { width: 16 },
-      { width: 16 },
+      { width: 18 },
+      { width: 32 },
+      { width: 18 },
+      { width: 18 },
     ],
   }
   await writeXlsxFile(buildExcelRows(input), options).toFile(`${fileBaseName}.xlsx`)

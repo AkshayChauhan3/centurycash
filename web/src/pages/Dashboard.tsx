@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { type DashboardData, query } from '../api'
+import { type DashboardData, query, STANDALONE_ACCOUNT_ID } from '../api'
 import { DayChart } from '../components/DayChart'
 import { AddButtons, TotalsRow } from '../components/EntryList'
 import { PeriodPicker } from '../components/PeriodPicker'
@@ -31,12 +31,31 @@ export function DashboardPage() {
   if (!data.accounts.length) {
     return (
       <>
-        <h1 className="text-2xl font-semibold">{t('nav.dashboard')}</h1>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <h1 className="text-2xl font-semibold">{t('nav.dashboard')}</h1>
+          <AddButtons onAdd={(type) => view.add(type, STANDALONE_ACCOUNT_ID)} />
+        </div>
+        {data.standalone.count > 0 && (
+          <Link
+            to={`/entries?account_id=${STANDALONE_ACCOUNT_ID}`}
+            className="panel flex items-center justify-between gap-4 p-4 hover:bg-page"
+          >
+            <div>
+              <h2 className="font-semibold">{t('dash.standalone')}</h2>
+              <p className="text-sm text-muted">{t('dash.standalone_hint')}</p>
+            </div>
+            <div className="text-end">
+              <Money paise={data.standalone.out_paise} className="text-xl font-semibold text-out" />
+              <p className="text-xs text-muted">{t('entries_count', { count: data.standalone.count })}</p>
+            </div>
+          </Link>
+        )}
         <Empty title={t('account.none')} hint={t('account.none_hint')}>
           <Link to="/accounts" className="btn btn-main">
             {t('nav.accounts')}
           </Link>
         </Empty>
+        {view.sheet}
       </>
     )
   }
@@ -48,15 +67,23 @@ export function DashboardPage() {
       </div>
       {error !== null && <Waiting error={error} retry={reload} />}
 
-      <section className="flex flex-col gap-1 rounded-2xl bg-accent-soft px-5 py-5 sm:px-6">
+      <Link
+        to="/accounts"
+        className="flex flex-col gap-1 rounded-2xl bg-accent-soft px-5 py-5 transition-colors hover:bg-accent-soft/80 sm:px-6"
+      >
         <h2 className="text-muted">{t('total_balance')}</h2>
         <Balance paise={data.balance_paise} className="text-[clamp(1.5rem,8.5vw,2.25rem)] font-semibold sm:text-5xl" />
-      </section>
+      </Link>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
         <section className="panel flex min-w-0 flex-col gap-4 p-4">
-          <h2 className="text-lg font-semibold">{t('dash.accounts')}</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold">{t('dash.accounts')}</h2>
+            <Link to="/hisab" className="text-sm font-medium text-accent-text hover:underline">
+              {t('nav.hisab')}
+            </Link>
+          </div>
           <ul className="divide-y divide-line">
             {data.accounts.map((row) => (
               <li key={row.id}>
@@ -79,6 +106,26 @@ export function DashboardPage() {
               </li>
             ))}
           </ul>
+          {data.standalone.count > 0 && (
+            <div className="border-t border-line pt-3">
+              <Link
+                to={`/entries${query({ account_id: STANDALONE_ACCOUNT_ID, ...forPeriod })}`}
+                className="flex items-start justify-between gap-4 py-1"
+              >
+                <span className="min-w-0">
+                  <span className="font-medium underline decoration-line underline-offset-4">
+                    {t('dash.standalone')}
+                  </span>
+                  <span className="block text-xs text-muted">
+                    {t('entries_count', { count: data.standalone.count })}
+                  </span>
+                </span>
+                <span className="shrink-0 text-end">
+                  <Money paise={data.standalone.out_paise} className="text-lg font-semibold text-out" />
+                </span>
+              </Link>
+            </div>
+          )}
         </section>
 
         <section className="panel flex min-w-0 flex-col gap-4 p-4">

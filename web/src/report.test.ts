@@ -15,7 +15,7 @@ const sampleEntries: Entry[] = [
     type: 'out',
     amount_paise: 150050,
     date: '2026-12-10',
-    note: 'Diesel – office van',
+    note: '',
     version: 1,
   },
   {
@@ -25,7 +25,7 @@ const sampleEntries: Entry[] = [
     type: 'in',
     amount_paise: 20000,
     date: '2026-12-12',
-    note: 'ચા નાસ્તો refund',
+    note: '',
     version: 1,
   },
 ]
@@ -91,27 +91,25 @@ test('buildExcelRows places debit and credit in separate numeric columns with ma
       transactions: 'Transactions',
       colDate: 'Date',
       colLedger: 'Ledger',
-      colNote: 'Description / Narration',
       colDebit: 'Debit',
       colCredit: 'Credit',
       total: 'Total',
-      noNote: 'No note',
     },
   })
 
   // Header + 2 data rows + totals row.
   const dataRows = rows.slice(-3, -1)
-  expect(dataRows[0][3]).toMatchObject({ value: 1500.5, type: Number })
-  expect(dataRows[0][4]).toBeNull()
-  expect(dataRows[1][2]).toMatchObject({ value: 'ચા નાસ્તો refund' })
-  expect(dataRows[1][3]).toBeNull()
-  expect(dataRows[1][4]).toMatchObject({ value: 200, type: Number })
+  expect(dataRows[0][2]).toMatchObject({ value: 1500.5, type: Number })
+  expect(dataRows[0][3]).toBeNull()
+  expect(dataRows[1][1]).toMatchObject({ value: 'Fuel Expenses' })
+  expect(dataRows[1][2]).toBeNull()
+  expect(dataRows[1][3]).toMatchObject({ value: 200, type: Number })
 
   const totalRow = rows.at(-1)!
   expect(totalRow[0]).toMatchObject({ value: 'Total' })
-  expect(totalRow[2]).toMatchObject({ value: 'Transactions: 2' })
-  expect(totalRow[3]).toMatchObject({ value: 1500.5, type: Number })
-  expect(totalRow[4]).toMatchObject({ value: 200, type: Number })
+  expect(totalRow[1]).toMatchObject({ value: 'Transactions: 2' })
+  expect(totalRow[2]).toMatchObject({ value: 1500.5, type: Number })
+  expect(totalRow[3]).toMatchObject({ value: 200, type: Number })
 })
 
 test('fetchAllEntries follows cursor pages and reports truncation when capped', async () => {

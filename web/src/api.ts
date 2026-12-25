@@ -2,6 +2,8 @@
 
 export type EntryType = 'in' | 'out'
 
+export const STANDALONE_ACCOUNT_ID = 'standalone'
+
 export type Me = {
   id: string
   name: string
@@ -33,6 +35,7 @@ export type User = {
 
 export type EntryContent = {
   account_id: string
+  expense_name?: string
   type: EntryType
   amount_paise: number
   date: string
@@ -60,9 +63,25 @@ export type LockSummary = Totals & {
 export type DashboardData = {
   balance_paise: number
   totals: Totals
+  standalone: Totals
   accounts: Account[]
   users: (Totals & { id: string; name: string })[]
   days: (Totals & { date: string })[]
+}
+
+export type HisabRow = { label: string; amount_paise: number }
+export type HisabStaffRow = { name: string; remark: string }
+export type HisabSheet = {
+  date: string
+  saved: boolean
+  branch: string
+  receipts: HisabRow[]
+  payables: HisabRow[]
+  staff_absent: HisabStaffRow[]
+  online_in: HisabRow[]
+  expenses: HisabRow[]
+  settlement: HisabRow[]
+  updated_at?: string
 }
 
 export class ApiError extends Error {
@@ -120,6 +139,7 @@ export const api = {
   get: <T>(path: string) => json<T>('GET', path),
   post: <T>(path: string, body: unknown) => json<T>('POST', path, body),
   patch: <T>(path: string, body: unknown) => json<T>('PATCH', path, body),
+  put: <T>(path: string, body: unknown) => json<T>('PUT', path, body),
   delete: <T>(path: string) => json<T>('DELETE', path),
 }
 

@@ -11,7 +11,6 @@ import {
 } from 'firebase/auth'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { api, ApiError, connectSession, type Me } from './api'
-import { useI18n } from './i18n'
 
 type Config = { projectId: string; apiKey: string; local: boolean }
 
@@ -58,13 +57,11 @@ type Session = {
   /** Asks for the password again before something that cannot be undone. */
   confirmPassword: (secret: string) => Promise<LoginResult>
   logout: () => Promise<void>
-  change: (settings: Partial<Pick<Me, 'screen_lang' | 'voice_lang'>>) => Promise<void>
 }
 
 const Context = createContext<Session | null>(null)
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const { setLanguage } = useI18n()
   const [me, setMe] = useState<Me | null>(null)
   const [state, setState] = useState<Session['state']>('loading')
   const [attempt, setAttempt] = useState(0)
@@ -79,7 +76,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           try {
             const next = user ? await api.get<Me>('/me') : null
             if (ended) return
-            if (next) setLanguage(next.screen_lang)
             setMe(next)
             setState('ready')
           } catch (error) {
@@ -93,7 +89,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       ended = true
       stop?.()
     }
-  }, [attempt, setLanguage])
+  }, [attempt])
 
   const retry = useCallback(() => {
     setState('loading')
@@ -115,13 +111,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => signOut(await getFirebase()), [])
 
-  const change = useCallback<Session['change']>(async (settings) => {
-    setMe(await api.patch<Me>('/me', settings))
-  }, [])
-
   const value = useMemo(
-    () => ({ me, state, retry, login, confirmPassword, logout, change }),
-    [me, state, retry, login, confirmPassword, logout, change],
+    () => ({ me, state, retry, login, confirmPassword, logout }),
+    [me, state, retry, login, confirmPassword, logout],
   )
   return <Context value={value}>{children}</Context>
 }

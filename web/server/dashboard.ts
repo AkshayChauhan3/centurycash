@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { listAccounts } from './accounts.ts'
 import { adminOnly, type Env, loggedIn } from './auth.ts'
+import { STANDALONE_ACCOUNT_ID } from './entries.ts'
 import { day, daysBefore, today } from './fields.ts'
 import { db } from './firebase.ts'
 import { totals } from './totals.ts'
@@ -26,8 +27,9 @@ export const dashboard = new Hono<Env>().use(loggedIn, adminOnly).get('/', async
     )
   }
 
-  const [whole, accounts, people, perDay] = await Promise.all([
+  const [whole, standalone, accounts, people, perDay] = await Promise.all([
     totals(period),
+    totals({ ...period, account_id: STANDALONE_ACCOUNT_ID }),
     listAccounts(c.get('user')),
     perUser(),
     Promise.all(days.map(async (date) => ({ date, ...(await totals({ start: date, end: date })) }))),
@@ -35,6 +37,7 @@ export const dashboard = new Hono<Env>().use(loggedIn, adminOnly).get('/', async
   return c.json({
     balance_paise: accounts.reduce((sum, row) => sum + (row.balance_paise ?? 0), 0),
     totals: whole,
+    standalone,
     accounts,
     users: people.filter((row) => row.count),
     days: perDay,

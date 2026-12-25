@@ -1,9 +1,7 @@
 import { ArrowDownLeft, ArrowUpRight, Lock } from 'lucide-react'
-import type { Account, Entry } from '../api'
+import { type Account, type Entry, STANDALONE_ACCOUNT_ID } from '../api'
 import { formatDay } from '../format'
 import { useI18n } from '../i18n'
-import { useMe } from '../session'
-import { SpeakButton } from './SpeakButton'
 import { Money } from './ui'
 
 type Props = {
@@ -18,7 +16,7 @@ type Props = {
   onOpen: (entry: Entry) => void
 }
 
-/** The ledger: entries by day, with cash in and cash out in their own columns when there is room. */
+/** The ledger: entries by day, clearly distinguishing standalone expenses from account-linked entries. */
 export function EntryList({
   entries,
   accounts,
@@ -29,7 +27,6 @@ export function EntryList({
   onOpen,
 }: Props) {
   const { t, language } = useI18n()
-  const { voice_lang } = useMe()
   const days = new Map<string, Entry[]>()
   for (const entry of entries) days.set(entry.date, [...(days.get(entry.date) ?? []), entry])
 
@@ -41,18 +38,22 @@ export function EntryList({
           <ul className="panel divide-y divide-line overflow-hidden">
             {rows.map((entry) => {
               const isIn = entry.type === 'in'
+              const isStandalone = entry.account_id === STANDALONE_ACCOUNT_ID
               const Arrow = isIn ? ArrowDownLeft : ArrowUpRight
-              const until = accounts.find((row) => row.id === entry.account_id)?.locked_through
+              const until = !isStandalone
+                ? accounts.find((row) => row.id === entry.account_id)?.locked_through
+                : null
+              const title = isStandalone
+                ? entry.expense_name || t('account.standalone_short')
+                : accountName(entry.account_id)
               return (
                 <li
                   key={entry.id}
-                  className={`grid grid-cols-[minmax(0,1fr)_auto] items-center pe-1 ${
-                    entry.id === savedId ? 'just-saved' : ''
-                  }`}
+                  className={entry.id === savedId ? 'just-saved' : undefined}
                 >
                   <button
                     type="button"
-                    className="flex min-h-16 items-center gap-3 py-2 ps-3 pe-1 text-start -outline-offset-2 hover:bg-page"
+                    className="flex min-h-16 w-full items-center gap-3 px-3 py-2 text-start -outline-offset-2 hover:bg-page"
                     onClick={() => onOpen(entry)}
                   >
                     <span
@@ -63,13 +64,16 @@ export function EntryList({
                       <Arrow size={20} aria-hidden />
                     </span>
                     <span className="min-w-0 grow">
-                      <span
-                        className={`line-clamp-2 wrap-anywhere ${entry.note ? 'font-medium' : 'text-muted'}`}
-                      >
-                        {entry.note || t('entry.no_note')}
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium wrap-anywhere">{title}</span>
+                        {isStandalone && (
+                          <span className="rounded-full bg-sunken px-2 py-0.5 text-xs font-medium text-accent-text">
+                            {t('account.standalone_short')}
+                          </span>
+                        )}
                       </span>
                       <span className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
-                        <span className="wrap-anywhere">{accountName(entry.account_id)}</span>
+                        <span>{t(isIn ? 'cash_in' : 'cash_out')}</span>
                         {userName && <span className="wrap-anywhere">{userName(entry.user_id)}</span>}
                         {until && entry.date <= until && (
                           <span className="inline-flex items-center gap-1">
@@ -89,7 +93,6 @@ export function EntryList({
                       </span>
                     </span>
                   </button>
-                  <SpeakButton entry={entry} language={voice_lang} />
                 </li>
               )
             })}

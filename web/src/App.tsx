@@ -1,5 +1,6 @@
 import {
   ChartColumn,
+  ClipboardList,
   FileSpreadsheet,
   House,
   LogOut,
@@ -10,9 +11,11 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation } from 'react-router'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { ToastProvider, Waiting } from './components/ui'
 import { I18nProvider, type Key, useI18n } from './i18n'
 import { AccountsPage } from './pages/Accounts'
+import { DailyHisabPage } from './pages/DailyHisab'
 import { DashboardPage } from './pages/Dashboard'
 import { EntriesPage } from './pages/Entries'
 import { ExpenseReportPage } from './pages/ExpenseReport'
@@ -20,13 +23,13 @@ import { HomePage } from './pages/Home'
 import { LoginPage } from './pages/Login'
 import { SettingsPage } from './pages/Settings'
 import { UsersPage } from './pages/Users'
-import { VoiceTestPage } from './pages/VoiceTest'
 import { SessionProvider, useMe, useSession } from './session'
 
 type Item = [path: string, label: Key, icon: typeof House]
 
 const adminItems: Item[] = [
   ['/', 'nav.dashboard', ChartColumn],
+  ['/hisab', 'nav.hisab', ClipboardList],
   ['/entries', 'nav.entries', NotebookText],
   ['/reports', 'nav.report', FileSpreadsheet],
   ['/accounts', 'nav.accounts', Wallet],
@@ -79,18 +82,18 @@ function Layout() {
           {t('logout')}
         </button>
       </header>
-      <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:border-e md:border-t-0 md:p-4 print:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-10 overflow-x-auto border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:overflow-x-visible md:border-e md:border-t-0 md:p-4 print:hidden">
         <p className="mb-6 hidden items-center gap-3 px-2 text-xl font-semibold md:flex">
           <img src="/favicon.svg" alt="" className="size-9 rounded-lg" />
           {t('app')}
         </p>
-        <ul className="flex md:flex-col md:gap-1">
+        <ul className="flex min-w-max md:min-w-0 md:flex-col md:gap-1">
           {items.map(([path, label, Icon]) => (
-            <li key={path} className="min-w-0 grow basis-0 md:basis-auto">
+            <li key={path} className="min-w-[4.25rem] grow basis-0 md:min-w-0 md:basis-auto">
               <NavLink
                 to={path}
                 className={({ isActive }) =>
-                  `flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[11px] leading-tight font-medium -outline-offset-2 sm:text-xs md:min-h-11 md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-start md:text-base ${
+                  `flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-center text-[11px] leading-tight font-medium -outline-offset-2 sm:text-xs md:min-h-11 md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 md:text-start md:text-base ${
                     isActive ? 'text-accent-text md:bg-accent-soft' : 'text-muted hover:text-ink'
                   }`
                 }
@@ -145,6 +148,7 @@ function Pages() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={admin ? <DashboardPage /> : <HomePage />} />
+        {admin && <Route path="hisab" element={<DailyHisabPage />} />}
         <Route path="entries" element={<EntriesPage />} />
         <Route path="reports" element={<ExpenseReportPage />} />
         {admin && <Route path="accounts" element={<AccountsPage />} />}
@@ -158,22 +162,16 @@ function Pages() {
 
 export default function App() {
   return (
-    <I18nProvider>
-      <ToastProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/voice-test" element={<VoiceTestPage />} />
-            <Route
-              path="*"
-              element={
-                <SessionProvider>
-                  <Pages />
-                </SessionProvider>
-              }
-            />
-          </Routes>
-        </BrowserRouter>
-      </ToastProvider>
-    </I18nProvider>
+    <ErrorBoundary>
+      <I18nProvider>
+        <ToastProvider>
+          <BrowserRouter>
+            <SessionProvider>
+              <Pages />
+            </SessionProvider>
+          </BrowserRouter>
+        </ToastProvider>
+      </I18nProvider>
+    </ErrorBoundary>
   )
 }

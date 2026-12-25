@@ -18,10 +18,12 @@ const EXIT_MS = 200
 /** A form in a native dialog: it traps focus, closes with Escape and gives focus back. */
 export function Sheet({
   title,
+  headerExtra,
   onClose,
   children,
 }: {
   title: string
+  headerExtra?: ReactNode
   onClose: () => void
   children: (close: () => void) => ReactNode
 }) {
@@ -44,10 +46,13 @@ export function Sheet({
       }}
     >
       <div className="flex max-h-[92dvh] flex-col overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-6">
-        <header className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-surface py-3">
-          <h2 id={titleId} className="min-w-0 text-xl font-semibold wrap-break-word">
-            {title}
-          </h2>
+        <header className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-surface py-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+            <h2 id={titleId} className="min-w-0 text-xl font-semibold wrap-break-word">
+              {title}
+            </h2>
+            {headerExtra}
+          </div>
           <button type="button" className="btn btn-icon btn-quiet shrink-0" onClick={close}>
             <X size={20} aria-hidden />
             <span className="sr-only">{t('close')}</span>

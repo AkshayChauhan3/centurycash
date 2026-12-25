@@ -2,10 +2,9 @@ import { type FormEvent, useState } from 'react'
 import { Field, focusFirstMistake, Problem } from '../components/ui'
 import { type Key, useI18n } from '../i18n'
 import { useSession } from '../session'
-import { LanguageChoice } from './Settings'
 
 export function LoginPage() {
-  const { t, explain, language, setLanguage } = useI18n()
+  const { t, explain } = useI18n()
   const { login } = useSession()
   const [username, setUsername] = useState('')
   const [secret, setSecret] = useState('')
@@ -80,12 +79,6 @@ export function LoginPage() {
           {t(busy ? 'login.busy' : 'login.submit')}
         </button>
       </form>
-      <LanguageChoice
-        legend={t('user.language')}
-        name="language"
-        value={language}
-        onChange={setLanguage}
-      />
     </main>
   )
 }

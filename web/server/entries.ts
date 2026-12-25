@@ -1,17 +1,20 @@
-/** Cash in and cash out. Every save checks access and the lock in one transaction. */
+/** Credit and debit entries, including standalone expenses not tied to an account. */
 
 import { type Context, Hono } from 'hono'
 import type { Timestamp, Transaction } from 'firebase-admin/firestore'
 import { z } from 'zod'
 import { readAccount } from './accounts.ts'
 import { canUse, type Env, isAdmin, loadUser, loggedIn, type User } from './auth.ts'
-import { ApiError, notFound } from './errors.ts'
-import { amount, body, day, entryId, entryType, note, recordId, today } from './fields.ts'
+import { ApiError, invalid, notFound } from './errors.ts'
+import { amount, body, day, entryId, entryType, name, note, recordId, today } from './fields.ts'
 import { inTransaction, record } from './firebase.ts'
 import { entryQuery, type Filters, totals } from './totals.ts'
 
+export const STANDALONE_ACCOUNT_ID = 'standalone'
+
 const content = {
   account_id: recordId,
+  expense_name: name.optional(),
   type: entryType,
   amount_paise: amount,
   date: day,
@@ -21,7 +24,8 @@ const NewEntry = z.strictObject({ id: entryId, ...content })
 const EntryChanges = z.strictObject({ version: z.int(), ...content })
 
 type Content = z.infer<z.ZodObject<typeof content>>
-type EntryData = Content & {
+type EntryData = Omit<Content, 'expense_name'> & {
+  expense_name?: string
   user_id: string
   version: number
   deleted: boolean
@@ -29,13 +33,23 @@ type EntryData = Content & {
   updated_at: Date | Timestamp
 }
 
+function normalizeContent(entry: Content): Omit<Content, 'expense_name'> & { expense_name?: string } {
+  if (entry.account_id === STANDALONE_ACCOUNT_ID) {
+    if (!entry.expense_name?.trim()) throw invalid('expense_name')
+    return { ...entry, expense_name: entry.expense_name.trim() }
+  }
+  const { expense_name: _, ...linked } = entry
+  return linked
+}
+
 function view(id: string, data: EntryData) {
   const { deleted: _, created_at: __, updated_at: ___, ...shown } = data
   return { id, ...shown }
 }
 
-/** Stop unless this user may write in this account on this day. */
+/** Stop unless this user may write in this account on this day. Standalone entries skip account checks. */
 async function refuseClosed(user: User, accountId: string, date: string, transaction: Transaction) {
+  if (accountId === STANDALONE_ACCOUNT_ID) return
   const account = await readAccount(accountId, transaction)
   if (!account || !canUse(user, accountId)) throw new ApiError(403, 'ACCOUNT_NOT_ASSIGNED')
   if (!account.active) throw new ApiError(409, 'ACCOUNT_INACTIVE')
@@ -57,7 +71,8 @@ async function ownEntry(user: User, id: string, transaction?: Transaction): Prom
   return data
 }
 
-function add(caller: User, id: string, entry: Content) {
+function add(caller: User, id: string, raw: Content) {
+  const entry = normalizeContent(raw)
   const doc = record('entries', id)
   return inTransaction(async (transaction) => {
     const [user, found] = await Promise.all([
@@ -86,7 +101,8 @@ function add(caller: User, id: string, entry: Content) {
 }
 
 /** Edit an entry, or delete it when there is no new content. Keeps the old values. */
-function change(caller: User, id: string, version: number, after: Content | null) {
+function change(caller: User, id: string, version: number, rawAfter: Content | null) {
+  const after = rawAfter ? normalizeContent(rawAfter) : null
   const doc = record('entries', id)
   return inTransaction(async (transaction) => {
     const user = await loadUser(caller.id, transaction)
@@ -99,7 +115,7 @@ function change(caller: User, id: string, version: number, after: Content | null
 
     const at = new Date()
     const changes = { ...(after ?? { deleted: true }), version: version + 1, updated_at: at }
-    const { account_id, type, amount_paise, date, note } = old
+    const { account_id, type, amount_paise, date, note, expense_name } = old
     transaction.update(doc, changes)
     transaction.create(doc.collection('history').doc(String(version + 1)), {
       version: version + 1,
@@ -107,7 +123,14 @@ function change(caller: User, id: string, version: number, after: Content | null
       by_id: user.id,
       by_name: user.name,
       at,
-      before: { account_id, type, amount_paise, date, note },
+      before: {
+        account_id,
+        type,
+        amount_paise,
+        date,
+        note,
+        ...(expense_name ? { expense_name } : {}),
+      },
       after,
     })
     return { ...old, ...changes }

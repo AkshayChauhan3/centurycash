@@ -8,13 +8,14 @@ import {
   Scale,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import {
   type Account,
   api,
   type Entry,
   type EntryPage,
   query,
+  STANDALONE_ACCOUNT_ID,
   type Totals,
   type User,
 } from '../api'
@@ -32,7 +33,6 @@ import {
 } from '../report'
 import { useMe } from '../session'
 import { useData } from '../useData'
-import { NoAccount } from './Entries'
 
 export function ExpenseReportPage() {
   const { t, language } = useI18n()
@@ -87,10 +87,22 @@ export function ExpenseReportPage() {
     setExportError(null)
   }, [page.data, filters])
 
-  const accountName = (id: string) => accounts.data?.find((row) => row.id === id)?.name ?? '—'
+  const accountName = (id: string) =>
+    id === STANDALONE_ACCOUNT_ID
+      ? t('account.standalone_short')
+      : accounts.data?.find((row) => row.id === id)?.name ?? '—'
+  const entryLedgerLabel = (entry: Entry) =>
+    entry.account_id === STANDALONE_ACCOUNT_ID
+      ? `${entry.expense_name || t('account.standalone_short')} (${t('account.standalone_short')})`
+      : accountName(entry.account_id)
   const userName = (id: string) => users.data?.find((row) => row.id === id)?.name ?? '—'
 
-  const ledgerLabel = accountId ? accountName(accountId) : t('report.all_ledgers')
+  const ledgerLabel =
+    accountId === STANDALONE_ACCOUNT_ID
+      ? t('account.standalone')
+      : accountId
+        ? accountName(accountId)
+        : t('report.all_ledgers')
   const userLabel = userId ? userName(userId) : undefined
   const periodLabel =
     range.start && range.end
@@ -146,7 +158,9 @@ export function ExpenseReportPage() {
           periodLabel,
           userLabel,
           generatedLabel,
-          accountName,
+          accountName: (id) =>
+            id === STANDALONE_ACCOUNT_ID ? t('account.standalone_short') : accountName(id),
+          ledgerEntryLabel: entryLedgerLabel,
           language,
           labels: {
             title: t('report.title'),
@@ -160,11 +174,9 @@ export function ExpenseReportPage() {
             transactions: t('report.transactions'),
             colDate: t('report.col_date'),
             colLedger: t('report.col_ledger'),
-            colNote: t('report.col_note'),
             colDebit: t('report.col_debit'),
             colCredit: t('report.col_credit'),
             total: t('report.total'),
-            noNote: t('entry.no_note'),
           },
         },
         fileBaseName,
@@ -271,6 +283,7 @@ export function ExpenseReportPage() {
                 onChange={(event) => change({ account_id: event.target.value })}
               >
                 <option value="">{t('report.all_ledgers')}</option>
+                <option value={STANDALONE_ACCOUNT_ID}>{t('account.standalone')}</option>
                 {(accounts.data ?? []).map((row) => (
                   <option key={row.id} value={row.id}>
                     {row.name}
@@ -375,8 +388,6 @@ export function ExpenseReportPage() {
 
       {error !== null || !page.data || !accounts.data || !summary ? (
         <Waiting error={error} retry={reloadAll} />
-      ) : !accounts.data.length ? (
-        <NoAccount />
       ) : !rows.length ? (
         <Empty title={t('report.none')} hint={t('report.none_hint')} />
       ) : (
@@ -389,7 +400,6 @@ export function ExpenseReportPage() {
                     {t('report.col_date')}
                   </th>
                   <th className="px-4 py-3 text-start font-semibold">{t('report.col_ledger')}</th>
-                  <th className="px-4 py-3 text-start font-semibold">{t('report.col_note')}</th>
                   <th className="whitespace-nowrap px-4 py-3 text-end font-semibold text-out">
                     {t('report.col_debit')}
                   </th>
@@ -413,27 +423,28 @@ export function ExpenseReportPage() {
                         {formatDay(entry.date, language)}
                       </td>
                       <td className="px-4 py-3 align-top">
-                        <span className="font-medium wrap-anywhere">{accountName(entry.account_id)}</span>
-                        {locked && (
+                        <span className="flex flex-wrap items-center gap-2">
+                          <Link
+                            to={`/entries?account_id=${encodeURIComponent(entry.account_id)}`}
+                            onClick={(event) => event.stopPropagation()}
+                            className="text-start font-medium wrap-anywhere underline-offset-2 hover:underline print:no-underline"
+                          >
+                            {entry.account_id === STANDALONE_ACCOUNT_ID
+                              ? entry.expense_name || t('account.standalone_short')
+                              : accountName(entry.account_id)}
+                          </Link>
+                          {entry.account_id === STANDALONE_ACCOUNT_ID && (
+                            <span className="rounded-full bg-sunken px-2 py-0.5 text-xs font-medium text-accent-text">
+                              {t('account.standalone_short')}
+                            </span>
+                          )}
+                        </span>
+                        {entry.account_id !== STANDALONE_ACCOUNT_ID && locked && (
                           <span className="mt-0.5 flex items-center gap-1 text-xs text-muted">
                             <Lock size={12} aria-hidden />
                             {t('entry.locked')}
                           </span>
                         )}
-                      </td>
-                      <td className="px-4 py-3 align-top wrap-anywhere">
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            setSelected(entry)
-                          }}
-                          className={`text-start underline-offset-2 hover:underline print:no-underline ${
-                            entry.note ? 'text-ink' : 'text-muted'
-                          }`}
-                        >
-                          {entry.note || t('entry.no_note')}
-                        </button>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-end align-top">
                         {isDebit ? (
@@ -455,9 +466,7 @@ export function ExpenseReportPage() {
               </tbody>
               <tfoot className="border-t-2 border-control/40 bg-sunken font-semibold">
                 <tr>
-                  <td className="px-4 py-3" colSpan={2}>
-                    {t('report.total')}
-                  </td>
+                  <td className="px-4 py-3">{t('report.total')}</td>
                   <td className="px-4 py-3 text-sm font-normal text-muted">
                     {t('entries_count', { count: summary.count })}
                   </td>
@@ -494,6 +503,7 @@ export function ExpenseReportPage() {
           accounts={accounts.data}
           accountName={accountName}
           onClose={() => setSelected(null)}
+          onAccountCreated={() => void accounts.reload()}
           onChanged={() => {
             setSelected(null)
             reloadAll()

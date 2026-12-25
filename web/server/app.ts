@@ -7,6 +7,7 @@ import { clear } from './clear.ts'
 import { dashboard } from './dashboard.ts'
 import { entries } from './entries.ts'
 import { answerError, notFound } from './errors.ts'
+import { hisab } from './hisab.ts'
 import { users } from './users.ts'
 
 export const app = new Hono()
@@ -16,6 +17,7 @@ export const app = new Hono()
   .route('/users', users)
   .route('/entries', entries)
   .route('/dashboard', dashboard)
+  .route('/hisab', hisab)
   .route('/data', clear)
   .route('/', auth)
 

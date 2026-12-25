@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { query, type Totals } from '../api'
+import { query, STANDALONE_ACCOUNT_ID, type Totals } from '../api'
 import { AddButtons, TotalsRow } from '../components/EntryList'
 import { Balance, Empty, Waiting } from '../components/ui'
 import { periodRange } from '../format'
@@ -26,7 +26,10 @@ export function HomePage() {
   return (
     <>
       <h1 className="text-2xl font-semibold wrap-anywhere">{me.name}</h1>
-      {view.accounts.length > 0 && <AddButtons onAdd={view.add} large />}
+      <AddButtons
+        onAdd={(type) => view.add(type, view.accounts!.length ? undefined : STANDALONE_ACCOUNT_ID)}
+        large
+      />
 
       {totals.data && (
         <section className="panel flex flex-col gap-3 p-4">
@@ -39,11 +42,18 @@ export function HomePage() {
           <h2 className="font-semibold">{t('balance')}</h2>
           <ul className="divide-y divide-line">
             {balances.map((row) => (
-              <li key={row.id} className="flex items-start justify-between gap-4 py-3 last:pb-0">
-                <span className="min-w-0 wrap-anywhere">{row.name}</span>
-                <span className="shrink-0 text-end">
-                  <Balance paise={row.balance_paise!} className="text-lg font-semibold" />
-                </span>
+              <li key={row.id}>
+                <Link
+                  to={`/entries${query({ account_id: row.id })}`}
+                  className="flex items-start justify-between gap-4 py-3 last:pb-0"
+                >
+                  <span className="min-w-0 wrap-anywhere underline decoration-line underline-offset-4">
+                    {row.name}
+                  </span>
+                  <span className="shrink-0 text-end">
+                    <Balance paise={row.balance_paise!} className="text-lg font-semibold" />
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>

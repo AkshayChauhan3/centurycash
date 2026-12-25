@@ -6,6 +6,7 @@ import {
   type Entry,
   type EntryPage,
   query,
+  STANDALONE_ACCOUNT_ID,
   type Totals,
   type User,
 } from '../api'
@@ -32,7 +33,10 @@ export function useEntries(path: string, dayHeading: 'h2' | 'h3', onChanged: () 
 
   useEffect(() => setOlder(null), [page.data])
 
-  const accountName = (id: string) => accounts.data?.find((row) => row.id === id)?.name ?? '—'
+  const accountName = (id: string) =>
+    id === STANDALONE_ACCOUNT_ID
+      ? t('account.standalone_short')
+      : accounts.data?.find((row) => row.id === id)?.name ?? '—'
   const people = users.data
   const last = older ?? page.data
 
@@ -64,6 +68,7 @@ export function useEntries(path: string, dayHeading: 'h2' | 'h3', onChanged: () 
       accounts={accounts.data}
       accountName={accountName}
       onClose={() => setTarget(null)}
+      onAccountCreated={() => void accounts.reload()}
       onChanged={(entry: Entry | null) => {
         setSavedId(entry?.id ?? null)
         void page.reload()
@@ -90,7 +95,7 @@ export function useEntries(path: string, dayHeading: 'h2' | 'h3', onChanged: () 
       void page.reload()
       void accounts.reload()
     },
-    add: (type: 'in' | 'out') => setTarget({ type }),
+    add: (type: 'in' | 'out', accountId?: string) => setTarget({ type, accountId }),
     list,
     sheet,
     more,
@@ -169,7 +174,7 @@ export function EntriesPage() {
     <>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-semibold">{t(isAdmin ? 'nav.entries' : 'nav.my_entries')}</h1>
-        {!!view.accounts?.length && <AddButtons onAdd={view.add} />}
+        {view.accounts && <AddButtons onAdd={view.add} />}
       </div>
 
       <section aria-label={t('filter.title')} className="panel flex flex-col gap-4 p-4">
@@ -177,7 +182,10 @@ export function EntriesPage() {
           {select(
             'account_id',
             t('filter.account'),
-            (view.accounts ?? []).map((row) => [row.id, row.name]),
+            [
+              [STANDALONE_ACCOUNT_ID, t('account.standalone')],
+              ...(view.accounts ?? []).map((row): [string, string] => [row.id, row.name]),
+            ],
           )}
           {isAdmin &&
             select(
