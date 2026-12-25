@@ -22,7 +22,7 @@ afterEach(() => {
 
 /** Every record that exists, wherever it sits. */
 async function everything() {
-  const groups = ['users', 'accounts', 'entries', 'history', 'locks', 'settings']
+  const groups = ['users', 'accounts', 'entries', 'history', 'locks', 'hisab_sheets', 'settings']
   const found = await Promise.all(groups.map((id) => db().collectionGroup(id).get()))
   return found.flatMap(({ docs }) => docs.map((doc) => doc.ref.path)).sort()
 }
@@ -45,7 +45,9 @@ test('everything goes, locked hisab and history too, and only the admin stays', 
   const lock = { ...seen, through: '2026-01-31' }
   expect((await admin('POST', `/accounts/${shop}/lock`, lock)).status).toBe(200)
   expect((await admin('GET', '/data')).data).toEqual({ entries: 1, accounts: 1, users: 1 })
-  expect((await everything()).length).toBe(7)
+  const { date: _, saved: __, ...page } = (await admin('GET', '/hisab/2026-01-10')).data
+  expect((await admin('PUT', '/hisab/2026-01-10', page)).status).toBe(200)
+  expect((await everything()).length).toBe(8)
 
   await clearAll()
   expect(await everything()).toEqual(ONLY_ADMIN)

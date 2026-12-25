@@ -79,7 +79,6 @@ test('from the first account to a locked hisab', async ({ browser }) => {
     await sheet(phone).getByRole('button', { name: 'Save' }).click()
     await expect(sheet(phone).getByText('Enter an amount above 0')).toBeVisible()
     await sheet(phone).getByLabel('Amount').fill('500')
-    await sheet(phone).getByLabel('Note').fill('ચા નાસ્તો')
 
     // The server saves the entry, but the answer never arrives.
     await phone.route('**/api/entries', async (route) => {
@@ -88,12 +87,12 @@ test('from the first account to a locked hisab', async ({ browser }) => {
     })
     await sheet(phone).getByRole('button', { name: 'Save' }).click()
     await expect(sheet(phone).getByRole('alert')).toContainText('No connection')
-    await expect(sheet(phone).getByLabel('Note')).toHaveValue('ચા નાસ્તો')
+    await expect(sheet(phone).getByLabel('Amount')).toHaveValue('500')
     await inspect(phone, 'phone-entry-sheet')
     await phone.unroute('**/api/entries')
     await sheet(phone).getByRole('button', { name: 'Save' }).dblclick()
     await expect(sheet(phone)).toHaveCount(0)
-    await expect(phone.getByRole('listitem').filter({ hasText: 'ચા નાસ્તો' })).toHaveCount(1)
+    await expect(phone.getByRole('listitem').filter({ hasText: '₹500' })).toHaveCount(1)
     await inspect(phone, 'phone-home')
   })
 
@@ -108,11 +107,12 @@ test('from the first account to a locked hisab', async ({ browser }) => {
 
   await test.step('admin edits the entry and the change is recorded', async () => {
     await go(admin, 'Entries')
-    await admin.getByRole('button', { name: /ચા નાસ્તો/ }).click()
+    await admin.getByRole('button', { name: /₹500/ }).click()
     await sheet(admin).getByLabel('Amount').fill('650')
     await sheet(admin).getByRole('button', { name: 'Save' }).click()
     await expect(admin.getByRole('status').filter({ hasText: 'Entries: 1' })).toContainText('₹650')
-    await admin.getByRole('button', { name: /ચા નાસ્તો/ }).click()
+    await expect(sheet(admin)).toHaveCount(0)
+    await admin.getByRole('button', { name: /₹650/ }).click()
     await expect(sheet(admin).getByText('Before: Debit ₹500')).toBeVisible()
     await inspect(admin, 'entry-history')
     await admin.keyboard.press('Escape')
@@ -120,7 +120,7 @@ test('from the first account to a locked hisab', async ({ browser }) => {
   })
 
   await test.step('the user is told that their open entry is out of date', async () => {
-    await phone.getByRole('button', { name: /ચા નાસ્તો/ }).click()
+    await phone.getByRole('button', { name: /₹500/ }).click()
     await sheet(phone).getByLabel('Amount').fill('700')
     await sheet(phone).getByRole('button', { name: 'Save' }).click()
     await expect(sheet(phone).getByRole('alert')).toContainText('Someone else changed')
@@ -130,12 +130,11 @@ test('from the first account to a locked hisab', async ({ browser }) => {
   await test.step('dashboard and filters', async () => {
     await admin.getByRole('button', { name: 'Credit' }).click()
     await sheet(admin).getByLabel('Amount').fill('125000')
-    await sheet(admin).getByLabel('Note').fill('Counter sales')
     await sheet(admin).getByRole('button', { name: 'Save' }).click()
     await expect(sheet(admin)).toHaveCount(0)
     await admin.getByLabel('User').selectOption('Ramesh')
     await expect(admin.getByText('Entries: 1')).toBeVisible()
-    await expect(admin.getByText('Counter sales')).toHaveCount(0)
+    await expect(admin.getByRole('button', { name: /₹1,25,000/ })).toHaveCount(0)
     await inspect(admin, 'entries-filtered')
     await admin.getByRole('button', { name: 'Clear filters' }).click()
     await expect(admin.getByText('Entries: 2')).toBeVisible()
@@ -162,7 +161,7 @@ test('from the first account to a locked hisab', async ({ browser }) => {
     await expect(admin.getByText(/^Locked up to/)).toBeVisible()
 
     await go(admin, 'Entries')
-    await admin.getByRole('button', { name: /Counter sales/ }).click()
+    await admin.getByRole('button', { name: /₹1,25,000/ }).click()
     await expect(sheet(admin).getByText('This hisab is locked')).toBeVisible()
     await expect(sheet(admin).getByRole('button', { name: 'Save' })).toHaveCount(0)
     await inspect(admin, 'entry-locked')
@@ -175,48 +174,48 @@ test('from the first account to a locked hisab', async ({ browser }) => {
   })
 })
 
-test('languages change at once and stay after a new login', async ({ page }) => {
+test('small screens work, also by keyboard only', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
   await login(page, ADMIN.username, ADMIN.password)
-  await go(page, 'Settings')
-  await page.getByRole('group', { name: 'Voice language' }).getByText('हिन्दी').click()
-  await page.getByRole('group', { name: 'Screen language' }).getByText('ગુજરાતી').click()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('સેટિંગ')
-  await expect(page.locator('html')).toHaveAttribute('lang', 'gu')
-  await inspect(page, 'phone-settings-gu')
-  for (const [name, link] of [
-    ['phone-dashboard-gu', 'ડેશબોર્ડ'],
-    ['phone-entries-gu', 'એન્ટ્રી'],
-    ['phone-accounts-gu', 'ખાતાં'],
-  ]) {
-    await go(page, link)
+  for (const name of ['Settings', 'Dashboard', 'Entries', 'Accounts']) {
+    await go(page, name)
     await page.waitForLoadState('networkidle')
-    await inspect(page, name)
+    await inspect(page, `phone-${name}`)
   }
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   // The smallest supported screen, by keyboard only: open, close, and focus comes back.
   await page.setViewportSize({ width: 320, height: 640 })
-  const add = page.getByRole('button', { name: 'ખાતું ઉમેરો' })
+  const add = page.getByRole('button', { name: 'Add account' })
   await add.focus()
   await page.keyboard.press('Enter')
   await expect(sheet(page)).toBeVisible()
-  await inspect(page, 'phone-320-account-gu')
+  await inspect(page, 'phone-320-account')
   await page.keyboard.press('Escape')
   await expect(sheet(page)).toHaveCount(0)
   await expect(add).toBeFocused()
+})
 
-  await go(page, 'સેટિંગ')
-  await page.getByRole('main').getByRole('button', { name: 'લૉગ આઉટ' }).click()
-  await expect(page.getByLabel('યુઝરનેમ')).toBeVisible() // Logout has finished.
-  await page.evaluate(() => localStorage.clear())
+test('a standalone expense and a Daily Hisab sheet are saved', async ({ page }) => {
   await login(page, ADMIN.username, ADMIN.password)
-  await expect(page.getByRole('link', { name: 'સેટિંગ' })).toBeVisible()
-  await go(page, 'સેટિંગ')
-  await expect(page.getByRole('radio', { name: 'हिन्दी' }).nth(1)).toBeChecked()
-  await page.getByRole('group').first().getByText('हिन्दी').click()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('सेटिंग')
-  await go(page, 'डैशबोर्ड')
-  await page.waitForLoadState('networkidle')
-  await inspect(page, 'phone-dashboard-hi')
+  await page.getByRole('button', { name: 'Debit', exact: true }).click()
+  await sheet(page).getByLabel('Amount').fill('75')
+  await sheet(page).getByLabel('Account', { exact: true }).selectOption('standalone')
+  await sheet(page).getByRole('button', { name: 'Save' }).click()
+  await expect(sheet(page).getByText('Enter an expense name.')).toBeVisible()
+  await sheet(page).getByLabel('Expense name').fill('Tea')
+  await inspect(page, 'standalone-sheet')
+  await sheet(page).getByRole('button', { name: 'Save' }).click()
+  await expect(sheet(page)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Tea.*₹75/ })).toBeVisible()
+
+  await go(page, 'Daily Hisab')
+  await page.getByLabel('Branch / Sheet name').fill('Siyapura')
+  await page.getByRole('button', { name: 'Save Hisab' }).click()
+  await expect(page.getByText('Daily Hisab saved')).toBeVisible()
+  await page.reload()
+  await expect(page.getByLabel('Branch / Sheet name')).toHaveValue('Siyapura')
+  await page.setViewportSize({ width: 360, height: 740 })
+  await inspect(page, 'phone-daily-hisab')
 })
 
 // Runs last: it takes the total below zero.
@@ -226,8 +225,6 @@ test('a total below zero stays readable', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'CenturyCash' })).toBeVisible()
   await inspect(page, 'phone-320-login')
   await login(page, ADMIN.username, ADMIN.password)
-  await page.getByRole('navigation').getByRole('link').nth(5).click()
-  await page.getByRole('group').first().getByText('English').click()
   await go(page, 'Accounts')
   await page.getByRole('button', { name: 'Add account' }).click()
   await sheet(page).getByLabel('Account name').fill('Below')
@@ -242,7 +239,7 @@ test('a total below zero stays readable', async ({ page }) => {
   await inspect(page, 'phone-320-below-zero')
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.emulateMedia({ colorScheme: 'dark' }) // The app stays light on a dark device.
-  for (const name of ['Entries', 'Accounts', 'Users', 'Settings', 'Dashboard']) {
+  for (const name of ['Daily Hisab', 'Entries', 'Report', 'Accounts', 'Users', 'Settings', 'Dashboard']) {
     await go(page, name)
     await page.waitForLoadState('networkidle')
     await inspect(page, `light-${name}`)
