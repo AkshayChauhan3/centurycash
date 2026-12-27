@@ -13,7 +13,7 @@ export type Copy = {
 
 // "settings" holds only the admin password check, which has no place in a file.
 const LEFT_OUT = 'settings'
-const COLLECTIONS = ['users', 'accounts', 'entries']
+const COLLECTIONS = ['users', 'accounts', 'entries', 'hisab_sheets']
 /** These sit under accounts and entries. */
 const INNER = ['locks', 'history']
 

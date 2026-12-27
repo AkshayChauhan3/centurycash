@@ -53,7 +53,10 @@ export const logins = (): Auth => getAuth(getApp())
 export const db = (): Firestore => getFirestore(getApp())
 
 /** A record by its id. An id that cannot exist is "not found", never another path. */
-export function record(collection: 'accounts' | 'entries' | 'users', id: string): DocumentReference {
+export function record(
+  collection: 'accounts' | 'entries' | 'hisab_sheets' | 'users',
+  id: string,
+): DocumentReference {
   if (!ID.test(id)) throw notFound()
   return db().collection(collection).doc(id)
 }

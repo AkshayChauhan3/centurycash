@@ -31,15 +31,20 @@ test('a restored copy has the same records, totals, lock and history', async () 
   const first = entry(shop, { note: 'ચા 🙂' })
   await admin('POST', '/entries', first)
   await admin('PATCH', `/entries/${first.id}`, { ...first, id: undefined, version: 1, amount_paise: 700 })
+  await admin('POST', '/entries', entry('standalone', { expense_name: 'Tea' }))
+  const { date: _, saved: __, ...page } = (await admin('GET', '/hisab/2026-01-10')).data
+  expect((await admin('PUT', '/hisab/2026-01-10', { ...page, branch: 'SIYAPURA' })).status).toBe(200)
   await lock('2026-01-31')
   const look = async () => [
     (await admin('GET', '/entries')).data,
     (await admin('GET', '/accounts')).data,
     (await admin('GET', '/users')).data,
     (await admin('GET', '/dashboard')).data,
+    (await admin('GET', '/hisab/2026-01-10')).data,
     (await admin('GET', `/entries/${first.id}/history`)).data,
   ]
   const before = await look()
+  expect(before[4]).toMatchObject({ saved: true, branch: 'SIYAPURA' })
   const saved: Copy = JSON.parse(JSON.stringify(await readAll()))
 
   const text = JSON.stringify(saved)
