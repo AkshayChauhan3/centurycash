@@ -2,9 +2,14 @@
 
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { listAccounts } from './accounts.ts'
+import {
+  GENERAL_EXPENSE_ACCOUNT_ID,
+  LEGACY_STANDALONE_ACCOUNT_ID,
+  listAccounts,
+  RECEIVABLE_ACCOUNT_ID,
+} from './accounts.ts'
 import { adminOnly, type Env, loggedIn } from './auth.ts'
-import { STANDALONE_ACCOUNT_ID } from './entries.ts'
+import { computeDayFigures } from './daily-balance.ts'
 import { day, daysBefore, today } from './fields.ts'
 import { db } from './firebase.ts'
 import { totals } from './totals.ts'
@@ -27,17 +32,30 @@ export const dashboard = new Hono<Env>().use(loggedIn, adminOnly).get('/', async
     )
   }
 
-  const [whole, standalone, accounts, people, perDay] = await Promise.all([
-    totals(period),
-    totals({ ...period, account_id: STANDALONE_ACCOUNT_ID }),
-    listAccounts(c.get('user')),
-    perUser(),
-    Promise.all(days.map(async (date) => ({ date, ...(await totals({ start: date, end: date })) }))),
-  ])
+  const [whole, generalExp, legacyStandalone, receivable, todayBalance, accounts, people, perDay] =
+    await Promise.all([
+      totals(period),
+      totals({ ...period, account_id: GENERAL_EXPENSE_ACCOUNT_ID }),
+      totals({ ...period, account_id: LEGACY_STANDALONE_ACCOUNT_ID }),
+      totals({ ...period, account_id: RECEIVABLE_ACCOUNT_ID }),
+      computeDayFigures(last),
+      listAccounts(c.get('user')),
+      perUser(),
+      Promise.all(
+        days.map(async (date) => ({ date, ...(await totals({ start: date, end: date })) })),
+      ),
+    ])
+  const regularAccounts = accounts.filter((a) => !a.system)
   return c.json({
-    balance_paise: accounts.reduce((sum, row) => sum + (row.balance_paise ?? 0), 0),
+    balance_paise: regularAccounts.reduce((sum, row) => sum + (row.balance_paise ?? 0), 0),
     totals: whole,
-    standalone,
+    general_expense: {
+      in_paise: generalExp.in_paise + legacyStandalone.in_paise,
+      out_paise: generalExp.out_paise + legacyStandalone.out_paise,
+      count: generalExp.count + legacyStandalone.count,
+    },
+    receivable,
+    today_balance: todayBalance,
     accounts,
     users: people.filter((row) => row.count),
     days: perDay,

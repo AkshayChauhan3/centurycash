@@ -1,18 +1,20 @@
-import { FileDown, FileSpreadsheet, NotebookText, Plus, Save, Trash2 } from 'lucide-react'
+import { CalendarCheck2, FileDown, FileSpreadsheet, NotebookText, Plus, Save, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
   type Account,
   api,
   type EntryPage,
+  GENERAL_EXPENSE_ACCOUNT_ID,
   type HisabRow,
   type HisabSheet,
   type HisabStaffRow,
-  STANDALONE_ACCOUNT_ID,
+  LEGACY_STANDALONE_ACCOUNT_ID,
+  RECEIVABLE_ACCOUNT_ID,
   type User,
 } from '../api'
 import { Field, Money, Problem, useToast, Waiting } from '../components/ui'
-import { amountInput, FIRST_DAY, formatDay, parseAmount, today } from '../format'
+import { amountInput, FIRST_DAY, formatDay, parseAmount, sanitizeAmountInput, today } from '../format'
 import { useI18n } from '../i18n'
 import { useData } from '../useData'
 
@@ -56,6 +58,7 @@ function AmountTable({
         <h2 className="font-semibold text-ink">{title}</h2>
         <button
           type="button"
+          tabIndex={-1}
           className="inline-flex items-center gap-1 text-xs font-semibold text-accent-text hover:underline print:hidden"
           onClick={() => onChange([...rows, { label: '', amount: '' }])}
         >
@@ -81,10 +84,13 @@ function AmountTable({
               placeholder="0"
               aria-label={`${title} ${t('hisab.amount')} ${index + 1}`}
               value={row.amount}
-              onChange={(event) => update(index, { amount: event.target.value })}
+              onChange={(event) =>
+                update(index, { amount: sanitizeAmountInput(event.target.value) })
+              }
             />
             <button
               type="button"
+              tabIndex={-1}
               className="rounded-md p-1.5 text-muted hover:bg-out-soft hover:text-out print:hidden"
               aria-label={t('hisab.remove_row')}
               onClick={() => onChange(rows.filter((_, i) => i !== index))}
@@ -118,9 +124,9 @@ export function DailyHisabPage() {
   const [payables, setPayables] = useState<EditableRow[]>([])
   const [staffAbsent, setStaffAbsent] = useState<EditableStaff[]>([])
   const [onlineIn, setOnlineIn] = useState<EditableRow[]>([])
-  const [expenses, setExpenses] = useState<EditableRow[]>([])
-  const [settlement, setSettlement] = useState<EditableRow[]>([])
   const [saving, setSaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [saveError, setSaveError] = useState<unknown>(null)
 
   useEffect(() => {
@@ -130,9 +136,8 @@ export function DailyHisabPage() {
     setPayables(toEditable(sheet.data.payables))
     setStaffAbsent(sheet.data.staff_absent.map((row: HisabStaffRow) => ({ ...row })))
     setOnlineIn(toEditable(sheet.data.online_in))
-    setExpenses(toEditable(sheet.data.expenses))
-    setSettlement(toEditable(sheet.data.settlement))
     setSaveError(null)
+    setConfirmDelete(false)
   }, [sheet.data])
 
   const totalReceipts = sumPaise(receipts)
@@ -140,9 +145,9 @@ export function DailyHisabPage() {
   const totalOnlineIn = sumPaise(onlineIn)
   const leftTotal = totalReceipts + totalPayables + totalOnlineIn
 
-  const totalExpenses = sumPaise(expenses)
-  const totalSettlement = sumPaise(settlement)
-  const rightTotal = totalExpenses + totalSettlement
+  const migratedExpenses = sheet.data?.general_expense_sheet_paise ?? 0
+  const migratedPending = sheet.data?.pending_to_receive_paise ?? 0
+  const rightTotal = migratedExpenses + migratedPending
   const difference = leftTotal - rightTotal
 
   async function save() {
@@ -155,8 +160,6 @@ export function DailyHisabPage() {
         payables: toSaved(payables),
         staff_absent: staffAbsent.filter((row) => row.name.trim()),
         online_in: toSaved(onlineIn),
-        expenses: toSaved(expenses),
-        settlement: toSaved(settlement),
       })
       toast('hisab.saved')
       void sheet.reload()
@@ -167,14 +170,31 @@ export function DailyHisabPage() {
     }
   }
 
+  async function deleteSheet() {
+    setDeleting(true)
+    setSaveError(null)
+    try {
+      await api.delete(`/hisab/${date}`)
+      toast('hisab.sheet_deleted')
+      setConfirmDelete(false)
+      void sheet.reload()
+    } catch (problem) {
+      setSaveError(problem)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   function changeDate(next: string) {
     setParams(next ? { date: next } : {}, { replace: true })
   }
 
   const accountName = (id: string) =>
-    id === STANDALONE_ACCOUNT_ID
-      ? t('account.standalone_short')
-      : accounts.data?.find((row) => row.id === id)?.name ?? '—'
+    id === GENERAL_EXPENSE_ACCOUNT_ID || id === LEGACY_STANDALONE_ACCOUNT_ID
+      ? t('account.category_general_expense')
+      : id === RECEIVABLE_ACCOUNT_ID
+        ? t('account.category_receivable')
+        : accounts.data?.find((row) => row.id === id)?.name ?? '—'
 
   if (!sheet.data) {
     return (
@@ -193,6 +213,16 @@ export function DailyHisabPage() {
           <p className="mt-1 text-muted">{t('hisab.subtitle')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {sheet.data.saved && !confirmDelete && (
+            <button
+              type="button"
+              className="btn btn-quiet text-out"
+              onClick={() => setConfirmDelete(true)}
+            >
+              <Trash2 size={18} aria-hidden />
+              {t('hisab.delete_sheet')}
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-quiet"
@@ -204,7 +234,7 @@ export function DailyHisabPage() {
           <button
             type="button"
             className="btn btn-main"
-            disabled={saving}
+            disabled={saving || deleting}
             onClick={() => void save()}
           >
             <Save size={18} aria-hidden />
@@ -212,6 +242,25 @@ export function DailyHisabPage() {
           </button>
         </div>
       </div>
+
+      {confirmDelete && (
+        <div className="panel flex flex-wrap items-center justify-between gap-3 bg-sunken p-4 print:hidden">
+          <p className="font-medium">{t('hisab.delete_sheet_ask')}</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="btn btn-out"
+              disabled={deleting}
+              onClick={() => void deleteSheet()}
+            >
+              {t('entry.delete_yes')}
+            </button>
+            <button type="button" className="btn btn-quiet" onClick={() => setConfirmDelete(false)}>
+              {t('cancel')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Print heading */}
       <header className="hidden items-baseline justify-between border-b border-line pb-2 print:flex">
@@ -247,6 +296,10 @@ export function DailyHisabPage() {
           </Field>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link to={`/closing?date=${date}`} className="btn btn-quiet">
+            <CalendarCheck2 size={16} aria-hidden />
+            {t('nav.closing')}
+          </Link>
           <Link
             to={`/entries?period=custom&start=${date}&end=${date}`}
             className="btn btn-quiet"
@@ -266,7 +319,7 @@ export function DailyHisabPage() {
 
       {saveError !== null && <Problem>{explain(saveError)}</Problem>}
 
-      {/* Two-column layout matching the paper Raopura Hisab sheet */}
+      {/* Two-column layout: Settlement & Balance Forward moved to Receivable Amount; Delivery & Daily Expenses moved to General Expense */}
       <div className="grid items-start gap-4 lg:grid-cols-2 print:grid-cols-2">
         <div className="flex flex-col gap-4">
           <AmountTable
@@ -282,11 +335,22 @@ export function DailyHisabPage() {
             totalLabel={t('report.total')}
             onChange={setPayables}
           />
+          <AmountTable
+            title={t('hisab.online_in')}
+            rows={onlineIn}
+            totalLabel={t('report.total')}
+            totalClass="text-in"
+            onChange={setOnlineIn}
+          />
+        </div>
+
+        <div className="flex flex-col gap-4">
           <section className="panel flex flex-col overflow-hidden">
             <div className="flex items-center justify-between gap-2 border-b border-line bg-sunken px-4 py-2.5">
               <h2 className="font-semibold text-ink">{t('hisab.staff_absent')}</h2>
               <button
                 type="button"
+                tabIndex={-1}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-accent-text hover:underline print:hidden"
                 onClick={() => setStaffAbsent([...staffAbsent, { name: '', remark: '' }])}
               >
@@ -327,6 +391,7 @@ export function DailyHisabPage() {
                   />
                   <button
                     type="button"
+                    tabIndex={-1}
                     className="rounded-md p-1.5 text-muted hover:bg-out-soft hover:text-out print:hidden"
                     aria-label={t('hisab.remove_row')}
                     onClick={() => setStaffAbsent(staffAbsent.filter((_, i) => i !== index))}
@@ -340,29 +405,35 @@ export function DailyHisabPage() {
               )}
             </div>
           </section>
-          <AmountTable
-            title={t('hisab.online_in')}
-            rows={onlineIn}
-            totalLabel={t('report.total')}
-            totalClass="text-in"
-            onChange={setOnlineIn}
-          />
-        </div>
 
-        <div className="flex flex-col gap-4">
-          <AmountTable
-            title={t('hisab.expenses')}
-            rows={expenses}
-            totalLabel={t('hisab.total_expenses')}
-            totalClass="text-out"
-            onChange={setExpenses}
-          />
-          <AmountTable
-            title={t('hisab.settlement')}
-            rows={settlement}
-            totalLabel={t('report.total')}
-            onChange={setSettlement}
-          />
+          {/* Read-only live summary of migrated modules */}
+          <section className="panel flex flex-col gap-3 p-4">
+            <h2 className="font-semibold text-ink">{t('hisab.till_balance_forward')}</h2>
+            <div className="flex flex-col gap-2">
+              <Link
+                to={`/general-expense?date=${date}`}
+                className="flex items-center justify-between gap-3 rounded-lg border border-out/30 bg-out-soft/20 px-3 py-2.5 hover:bg-out-soft/40"
+              >
+                <span className="min-w-0">
+                  <span className="block font-medium text-out">{t('hisab.expenses')}</span>
+                  <span className="text-xs text-muted">{t('hisab.manage_in_general')} →</span>
+                </span>
+                <Money paise={migratedExpenses} className="shrink-0 font-semibold text-out" />
+              </Link>
+              <Link
+                to={`/receivable-amount?date=${date}`}
+                className="flex items-center justify-between gap-3 rounded-lg border border-accent/30 bg-accent-soft/20 px-3 py-2.5 hover:bg-accent-soft/40"
+              >
+                <span className="min-w-0">
+                  <span className="block font-medium text-accent-text">
+                    {t('hisab.pending_title')}
+                  </span>
+                  <span className="text-xs text-muted">{t('hisab.manage_in_receivable')} →</span>
+                </span>
+                <Money paise={migratedPending} className="shrink-0 font-semibold text-accent-text" />
+              </Link>
+            </div>
+          </section>
         </div>
       </div>
 
@@ -399,25 +470,27 @@ export function DailyHisabPage() {
         {entries.data?.entries.length ? (
           <ul className="divide-y divide-line">
             {entries.data.entries.map((entry) => {
-              const isStandalone = entry.account_id === STANDALONE_ACCOUNT_ID
-              const label = isStandalone
-                ? entry.expense_name || t('account.standalone_short')
-                : accountName(entry.account_id)
+              const isGeneral =
+                entry.account_id === GENERAL_EXPENSE_ACCOUNT_ID ||
+                entry.account_id === LEGACY_STANDALONE_ACCOUNT_ID
+              const isReceivable = entry.account_id === RECEIVABLE_ACCOUNT_ID
+              const label = accountName(entry.account_id)
+              const linkTo = isGeneral
+                ? `/general-expense?date=${date}`
+                : isReceivable
+                  ? `/receivable-amount?date=${date}`
+                  : `/entries?account_id=${encodeURIComponent(entry.account_id)}&period=custom&start=${date}&end=${date}`
               const user = users.data?.find((u) => u.id === entry.user_id)
               return (
                 <li key={entry.id} className="flex items-center justify-between gap-4 py-2 text-sm">
                   <div className="min-w-0">
                     <Link
-                      to={`/entries?account_id=${encodeURIComponent(entry.account_id)}&period=custom&start=${date}&end=${date}`}
+                      to={linkTo}
                       className="font-medium underline decoration-line underline-offset-4 hover:decoration-accent"
                     >
                       {label}
                     </Link>
-                    {isStandalone && (
-                      <span className="ms-2 rounded-full bg-sunken px-2 py-0.5 text-xs font-medium text-accent-text">
-                        {t('account.standalone_short')}
-                      </span>
-                    )}
+                    {entry.note && <span className="ms-2 text-muted">{entry.note}</span>}
                     {user && (
                       <Link
                         to={`/entries?user_id=${encodeURIComponent(user.id)}`}

@@ -1,13 +1,24 @@
-import { ArrowUpRight, FileSpreadsheet, Lock, NotebookText, Pencil, Plus } from 'lucide-react'
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  FileSpreadsheet,
+  Lock,
+  NotebookText,
+  Pencil,
+  Plus,
+  Scale,
+} from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router'
+import { splitAccountsByCategory } from '../accounts'
 import {
   type Account,
   api,
   ApiError,
+  type EntryType,
+  GENERAL_EXPENSE_ACCOUNT_ID,
   type LockSummary,
-  STANDALONE_ACCOUNT_ID,
-  type Totals,
+  RECEIVABLE_ACCOUNT_ID,
 } from '../api'
 import { EntrySheet } from '../components/EntrySheet'
 import {
@@ -36,34 +47,37 @@ import { type Key, useI18n } from '../i18n'
 import { useData } from '../useData'
 
 type Open =
-  | { kind: 'edit'; account: Account | null; isExpense?: boolean }
+  | { kind: 'edit'; account: Account | null; defaultCategory?: EntryType }
   | { kind: 'lock'; account: Account }
-  | { kind: 'expense'; accountId: string }
+  | { kind: 'entry'; type: EntryType; accountId: string; lockedAccount?: boolean }
+
+type CategoryTab = 'all' | 'in' | 'out' | 'special'
 
 export function AccountsPage() {
   const { t, language } = useI18n()
   const { data, error, reload } = useData<Account[]>('/accounts')
-  const standalone = useData<Totals>(`/entries/totals?account_id=${STANDALONE_ACCOUNT_ID}`)
   const [open, setOpen] = useState<Open | null>(null)
-  const reloadAll = () => {
-    void reload()
-    void standalone.reload()
-  }
+  const [tab, setTab] = useState<CategoryTab>('all')
+
+  const groups = splitAccountsByCategory(data ?? [])
+  const generalExp = groups.generalExpense[0]
+  const receivable = groups.receivable[0]
+  const regular = [...groups.credit, ...groups.debit]
+  const visible =
+    tab === 'in'
+      ? groups.credit
+      : tab === 'out'
+        ? groups.debit
+        : tab === 'special'
+          ? []
+          : regular
 
   const addButtons = (
     <div className="flex flex-wrap gap-2">
       <button
         type="button"
         className="btn btn-out"
-        onClick={() => setOpen({ kind: 'expense', accountId: STANDALONE_ACCOUNT_ID })}
-      >
-        <ArrowUpRight size={20} aria-hidden />
-        {t('account.add_standalone')}
-      </button>
-      <button
-        type="button"
-        className="btn btn-quiet"
-        onClick={() => setOpen({ kind: 'edit', account: null, isExpense: true })}
+        onClick={() => setOpen({ kind: 'edit', account: null, defaultCategory: 'out' })}
       >
         <Plus size={20} aria-hidden />
         {t('account.add_expense_account')}
@@ -83,142 +97,275 @@ export function AccountsPage() {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">{t('nav.accounts')}</h1>
-        {!!data?.length && addButtons}
+        {addButtons}
       </div>
+
+      {data && (
+        <div role="tablist" aria-label={t('account.category')} className="flex flex-wrap gap-2">
+          {(
+            [
+              ['all', `${t('all')} (${regular.length + 2})`],
+              ['in', `${t('account.category_credit')} (${groups.credit.length})`],
+              ['out', `${t('account.category_debit')} (${groups.debit.length})`],
+              ['special', 'General & Receivable (2)'],
+            ] as [CategoryTab, string][]
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={tab === value}
+              className={`btn ${
+                tab === value
+                  ? value === 'in'
+                    ? 'btn-in border border-current'
+                    : value === 'out'
+                      ? 'btn-out border border-current'
+                      : 'btn-main border border-current'
+                  : 'btn-quiet'
+              }`}
+              onClick={() => setTab(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {!data ? (
-        <Waiting error={error} retry={reloadAll} />
+        <Waiting error={error} retry={reload} />
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
-          <li className="panel flex min-w-0 flex-col gap-4 border-accent/40 bg-accent-soft/20 p-4">
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <h2 className="text-lg font-semibold wrap-anywhere">
-                  <Link
-                    to={`/entries?account_id=${STANDALONE_ACCOUNT_ID}`}
-                    className="underline decoration-line underline-offset-4 hover:decoration-accent"
-                  >
-                    {t('account.standalone')}
-                  </Link>
-                </h2>
-                <p className="text-sm text-muted">{t('dash.standalone_hint')}</p>
-              </div>
-              {standalone.data && (
-                <span className="shrink-0 text-end">
-                  <Money paise={standalone.data.out_paise} className="text-xl font-semibold text-out" />
-                  <p className="text-xs text-muted">{t('entries_count', { count: standalone.data.count })}</p>
-                </span>
-              )}
-            </div>
-            <div className="mt-auto flex flex-wrap gap-2">
-              <button
-                type="button"
-                className="btn btn-out grow"
-                onClick={() => setOpen({ kind: 'expense', accountId: STANDALONE_ACCOUNT_ID })}
-              >
-                <ArrowUpRight size={18} aria-hidden />
-                {t('account.add_standalone')}
-              </button>
-              <Link to={`/entries?account_id=${STANDALONE_ACCOUNT_ID}`} className="btn btn-quiet grow">
-                <NotebookText size={18} aria-hidden />
-                {t('account.view_ledger')}
-              </Link>
-              <Link to={`/reports?account_id=${STANDALONE_ACCOUNT_ID}`} className="btn btn-quiet grow">
-                <FileSpreadsheet size={18} aria-hidden />
-                {t('account.view_report')}
-              </Link>
-            </div>
-          </li>
-          {data.map((row) => (
-            <li key={row.id} className="panel flex min-w-0 flex-col gap-4 p-4">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <h2 className="text-lg font-semibold wrap-anywhere">
-                    <Link
-                      to={`/entries?account_id=${encodeURIComponent(row.id)}`}
-                      className="underline decoration-line underline-offset-4 hover:decoration-accent"
-                    >
-                      {row.name}
-                    </Link>
-                  </h2>
-                  <p className="flex items-center gap-1 text-sm text-muted">
-                    {row.locked_through && <Lock size={14} className="shrink-0" aria-hidden />}
-                    {row.locked_through
-                      ? t('account.locked_to', { date: formatDay(row.locked_through, language) })
-                      : t('account.not_locked')}
-                  </p>
-                  {!row.active && <p className="text-sm font-medium">{t('account.inactive')}</p>}
+          {(tab === 'all' || tab === 'special') && (
+            <>
+              <li className="panel flex min-w-0 flex-col gap-4 border-out/30 bg-out-soft/20 p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-lg font-semibold">
+                        <Link
+                          to="/general-expense"
+                          className="underline decoration-line underline-offset-4 hover:decoration-out"
+                        >
+                          {t('account.category_general_expense')}
+                        </Link>
+                      </h2>
+                      <span className="rounded-full bg-out-soft px-2 py-0.5 text-xs font-semibold text-out">
+                        Daily Deduction
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-muted">{t('account.general_expense_hint')}</p>
+                  </div>
+                  <Money
+                    paise={Math.abs(generalExp?.balance_paise ?? 0)}
+                    className="shrink-0 text-xl font-semibold text-out"
+                  />
                 </div>
-                <span className="shrink-0 text-end">
-                  <Balance paise={row.balance_paise!} className="text-xl font-semibold" />
-                </span>
-              </div>
-              <div className="mt-auto flex flex-wrap gap-2">
-                {row.active && (
+                <div className="mt-auto flex flex-wrap gap-2">
                   <button
                     type="button"
                     className="btn btn-out grow"
-                    onClick={() => setOpen({ kind: 'expense', accountId: row.id })}
+                    onClick={() =>
+                      setOpen({
+                        kind: 'entry',
+                        type: 'out',
+                        accountId: GENERAL_EXPENSE_ACCOUNT_ID,
+                        lockedAccount: true,
+                      })
+                    }
                   >
                     <ArrowUpRight size={18} aria-hidden />
-                    {t('account.add_expense')}
+                    {t('account.add_general_expense')}
                   </button>
-                )}
-                <Link
-                  to={`/reports?account_id=${encodeURIComponent(row.id)}`}
-                  className="btn btn-quiet grow"
-                >
-                  <FileSpreadsheet size={18} aria-hidden />
-                  {t('account.view_report')}
-                </Link>
-                <button
-                  type="button"
-                  className="btn btn-quiet grow"
-                  onClick={() => setOpen({ kind: 'lock', account: row })}
-                >
-                  <Lock size={18} aria-hidden />
-                  {t('lock.button')}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-quiet grow"
-                  onClick={() => setOpen({ kind: 'edit', account: row })}
-                >
-                  <Pencil size={18} aria-hidden />
-                  {t('edit')}
-                </button>
-              </div>
-            </li>
-          ))}
+                  <Link to="/general-expense" className="btn btn-quiet grow">
+                    <NotebookText size={18} aria-hidden />
+                    {t('account.view_ledger')}
+                  </Link>
+                  <Link to={`/reports?account_id=${GENERAL_EXPENSE_ACCOUNT_ID}`} className="btn btn-quiet grow">
+                    <FileSpreadsheet size={18} aria-hidden />
+                    {t('account.view_report')}
+                  </Link>
+                </div>
+              </li>
+
+              <li className="panel flex min-w-0 flex-col gap-4 border-accent/30 bg-accent-soft/20 p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-lg font-semibold">
+                        <Link
+                          to="/receivable-amount"
+                          className="underline decoration-line underline-offset-4 hover:decoration-accent"
+                        >
+                          {t('account.category_receivable')}
+                        </Link>
+                      </h2>
+                      <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-text">
+                        Daily Deduction
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm text-muted">{t('account.receivable_hint')}</p>
+                  </div>
+                  <Money
+                    paise={Math.abs(receivable?.balance_paise ?? 0)}
+                    className="shrink-0 text-xl font-semibold text-accent-text"
+                  />
+                </div>
+                <div className="mt-auto flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    className="btn btn-main grow"
+                    onClick={() =>
+                      setOpen({
+                        kind: 'entry',
+                        type: 'out',
+                        accountId: RECEIVABLE_ACCOUNT_ID,
+                        lockedAccount: true,
+                      })
+                    }
+                  >
+                    <Scale size={18} aria-hidden />
+                    {t('account.add_receivable')}
+                  </button>
+                  <Link to="/receivable-amount" className="btn btn-quiet grow">
+                    <NotebookText size={18} aria-hidden />
+                    {t('account.view_ledger')}
+                  </Link>
+                  <Link to={`/reports?account_id=${RECEIVABLE_ACCOUNT_ID}`} className="btn btn-quiet grow">
+                    <FileSpreadsheet size={18} aria-hidden />
+                    {t('account.view_report')}
+                  </Link>
+                </div>
+              </li>
+            </>
+          )}
+
+          {visible.map((row) => {
+            const isCredit = row.category === 'in'
+            const EntryIcon = isCredit ? ArrowDownLeft : ArrowUpRight
+            return (
+              <li key={row.id} className="panel flex min-w-0 flex-col gap-4 p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-lg font-semibold wrap-anywhere">
+                        <Link
+                          to={`/entries?account_id=${encodeURIComponent(row.id)}`}
+                          className="underline decoration-line underline-offset-4 hover:decoration-accent"
+                        >
+                          {row.name}
+                        </Link>
+                      </h2>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                          isCredit ? 'bg-in-soft text-in' : 'bg-out-soft text-out'
+                        }`}
+                      >
+                        {t(isCredit ? 'cash_in' : 'cash_out')}
+                      </span>
+                    </div>
+                    <p className="flex items-center gap-1 text-sm text-muted">
+                      {row.locked_through && <Lock size={14} className="shrink-0" aria-hidden />}
+                      {row.locked_through
+                        ? t('account.locked_to', { date: formatDay(row.locked_through, language) })
+                        : t('account.not_locked')}
+                    </p>
+                    {!row.active && <p className="text-sm font-medium">{t('account.inactive')}</p>}
+                  </div>
+                  <span className="shrink-0 text-end">
+                    <Balance paise={row.balance_paise!} className="text-xl font-semibold" />
+                  </span>
+                </div>
+                <div className="mt-auto flex flex-wrap gap-2">
+                  {row.active && (
+                    <button
+                      type="button"
+                      className={`btn grow ${isCredit ? 'btn-in' : 'btn-out'}`}
+                      onClick={() =>
+                        setOpen({
+                          kind: 'entry',
+                          type: row.category === 'in' ? 'in' : 'out',
+                          accountId: row.id,
+                        })
+                      }
+                    >
+                      <EntryIcon size={18} aria-hidden />
+                      {t(isCredit ? 'account.add_credit' : 'account.add_expense')}
+                    </button>
+                  )}
+                  <Link
+                    to={`/reports?account_id=${encodeURIComponent(row.id)}`}
+                    className="btn btn-quiet grow"
+                  >
+                    <FileSpreadsheet size={18} aria-hidden />
+                    {t('account.view_report')}
+                  </Link>
+                  <button
+                    type="button"
+                    className="btn btn-quiet grow"
+                    onClick={() => setOpen({ kind: 'lock', account: row })}
+                  >
+                    <Lock size={18} aria-hidden />
+                    {t('lock.button')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-quiet grow"
+                    onClick={() => setOpen({ kind: 'edit', account: row })}
+                  >
+                    <Pencil size={18} aria-hidden />
+                    {t('edit')}
+                  </button>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       )}
-      {data && !data.length && (
-        <Empty title={t('account.none')} hint={t('account.none_hint')}>
-          {addButtons}
+      {data && !visible.length && (tab === 'in' || tab === 'out') && (
+        <Empty
+          title={t(tab === 'in' ? 'account.no_credit_accounts' : 'account.no_debit_accounts')}
+          hint={t('account.category_hint')}
+        >
+          <button
+            type="button"
+            className={`btn ${tab === 'in' ? 'btn-in' : 'btn-out'}`}
+            onClick={() => setOpen({ kind: 'edit', account: null, defaultCategory: tab })}
+          >
+            <Plus size={18} aria-hidden />
+            {t(tab === 'in' ? 'account.new_credit' : 'account.new_debit')}
+          </button>
         </Empty>
       )}
       {open?.kind === 'edit' && (
         <AccountSheet
           account={open.account}
-          isExpense={open.isExpense}
+          defaultCategory={open.defaultCategory}
           onClose={() => setOpen(null)}
-          onSaved={reloadAll}
+          onSaved={reload}
         />
       )}
       {open?.kind === 'lock' && (
-        <LockSheet account={open.account} onClose={() => setOpen(null)} onLocked={reloadAll} />
+        <LockSheet account={open.account} onClose={() => setOpen(null)} onLocked={reload} />
       )}
-      {open?.kind === 'expense' && data && (
+      {open?.kind === 'entry' && data && (
         <EntrySheet
-          target={{ type: 'out', accountId: open.accountId }}
+          target={{
+            type: open.type,
+            accountId: open.accountId,
+            lockedAccount: open.lockedAccount,
+          }}
           accounts={data}
           accountName={(id) =>
-            id === STANDALONE_ACCOUNT_ID
-              ? t('account.standalone_short')
-              : data.find((item) => item.id === id)?.name ?? '—'
+            id === GENERAL_EXPENSE_ACCOUNT_ID
+              ? t('account.category_general_expense')
+              : id === RECEIVABLE_ACCOUNT_ID
+                ? t('account.category_receivable')
+                : data.find((item) => item.id === id)?.name ?? '—'
           }
           onClose={() => setOpen(null)}
-          onAccountCreated={reloadAll}
-          onChanged={reloadAll}
+          onAccountCreated={reload}
+          onChanged={reload}
         />
       )}
     </>
@@ -227,32 +374,56 @@ export function AccountsPage() {
 
 function AccountSheet({
   account,
-  isExpense,
+  defaultCategory,
   onClose,
   onSaved,
 }: {
   account: Account | null
-  isExpense?: boolean
+  defaultCategory?: EntryType
   onClose: () => void
   onSaved: () => void
 }) {
   const { t, explain } = useI18n()
   const toast = useToast()
   const [name, setName] = useState(account?.name ?? '')
+  const [category, setCategory] = useState<EntryType | ''>(
+    account && (account.category === 'in' || account.category === 'out')
+      ? account.category
+      : defaultCategory ?? '',
+  )
   const [opening, setOpening] = useState(
     account ? amountInput(account.opening_balance_paise ?? 0) : '0',
   )
   const [active, setActive] = useState(account?.active ?? true)
-  const [mistakes, setMistakes] = useState<{ name?: Key; opening?: Key }>({})
+  const [mistakes, setMistakes] = useState<{ name?: Key; category?: Key; opening?: Key }>({})
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
+  const [askingDelete, setAskingDelete] = useState(false)
   const isLocked = !!account?.locked_through
+
+  async function remove(close: () => void) {
+    if (!account) return
+    setBusy(true)
+    setError(null)
+    try {
+      await api.delete(`/accounts/${account.id}`)
+      toast('account.deleted')
+      onSaved()
+      close()
+    } catch (problem) {
+      setError(problem)
+      setAskingDelete(false)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function save(event: FormEvent<HTMLFormElement>, close: () => void) {
     event.preventDefault()
     const paise = parseAmount(opening)
     const found: typeof mistakes = {}
     if (!name.trim()) found.name = 'error.name'
+    if (category !== 'in' && category !== 'out') found.category = 'error.category'
     if (paise === null) found.opening = 'error.opening'
     else if (paise > MAX_PAISE) found.opening = 'error.amount_max'
     setMistakes(found)
@@ -261,7 +432,7 @@ function AccountSheet({
     setBusy(true)
     setError(null)
     try {
-      const body = { name, opening_balance_paise: paise }
+      const body = { name, category, opening_balance_paise: paise }
       if (account) await api.patch(`/accounts/${account.id}`, { ...body, active })
       else await api.post('/accounts', body)
       toast('account.saved')
@@ -276,11 +447,66 @@ function AccountSheet({
 
   return (
     <Sheet
-      title={t(account ? 'account.edit' : isExpense ? 'account.add_expense_account' : 'account.add')}
+      title={t(
+        account
+          ? 'account.edit'
+          : defaultCategory === 'out'
+            ? 'account.add_expense_account'
+            : 'account.add',
+      )}
       onClose={onClose}
     >
       {(close) => (
         <form onSubmit={(event) => save(event, close)} noValidate className="flex flex-col gap-4">
+          <fieldset>
+            <legend className="mb-1.5 font-medium">{t('account.category')}</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(['in', 'out'] as const).map((kind) => {
+                const selected = category === kind
+                return (
+                  <label
+                    key={kind}
+                    className={`btn border has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent-text ${
+                      selected
+                        ? kind === 'in'
+                          ? 'btn-in border-in'
+                          : 'btn-out border-out'
+                        : 'border-control bg-surface text-ink'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="category"
+                      className="sr-only"
+                      checked={selected}
+                      aria-invalid={mistakes.category ? true : undefined}
+                      onChange={() => {
+                        setCategory(kind)
+                        if (mistakes.category) {
+                          setMistakes((prev) => ({ ...prev, category: undefined }))
+                        }
+                      }}
+                    />
+                    {kind === 'in' ? (
+                      <ArrowDownLeft size={18} aria-hidden />
+                    ) : (
+                      <ArrowUpRight size={18} aria-hidden />
+                    )}
+                    {t(kind === 'in' ? 'cash_in' : 'cash_out')}
+                  </label>
+                )
+              })}
+            </div>
+            <p className="mt-1.5 text-sm text-muted">
+              {t(account && category !== account.category ? 'account.category_change_warn' : 'account.category_hint')}
+            </p>
+            {mistakes.category && (
+              <p role="alert" className="mt-1 text-sm font-medium text-out">
+                {t(mistakes.category)}
+              </p>
+            )}
+          </fieldset>
+
           <Field label={t('account.name')} error={mistakes.name && t(mistakes.name)}>
             {(input) => (
               <input
@@ -321,9 +547,44 @@ function AccountSheet({
             />
           )}
           {error !== null && <Problem>{explain(error)}</Problem>}
-          <button className="btn btn-main" disabled={busy}>
-            {t(busy ? 'saving' : 'save')}
-          </button>
+          {askingDelete ? (
+            <div className="flex flex-col gap-3 rounded-lg bg-sunken p-3">
+              <p className="font-medium">{t('account.delete_ask')}</p>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  className="btn btn-out grow"
+                  disabled={busy}
+                  onClick={() => void remove(close)}
+                >
+                  {t('entry.delete_yes')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-quiet grow"
+                  onClick={() => setAskingDelete(false)}
+                >
+                  {t('cancel')}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-3">
+              <button className="btn btn-main grow-3" disabled={busy}>
+                {t(busy ? 'saving' : 'save')}
+              </button>
+              {account && !account.system && !isLocked && (
+                <button
+                  type="button"
+                  className="btn btn-quiet grow text-out"
+                  disabled={busy}
+                  onClick={() => setAskingDelete(true)}
+                >
+                  {t('account.delete')}
+                </button>
+              )}
+            </div>
+          )}
         </form>
       )}
     </Sheet>

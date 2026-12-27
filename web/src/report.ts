@@ -160,28 +160,28 @@ export function buildExcelRows(input: ExcelReportInput): Row[] {
     ],
     [],
     [
-      { value: `${labels.totalDebit} (₹)`, type: String, fontWeight: 'bold', backgroundColor: '#fde5e1', textColor: '#ad3d2b' },
       { value: `${labels.totalCredit} (₹)`, type: String, fontWeight: 'bold', backgroundColor: '#dcf3e7', textColor: '#1c7352' },
+      { value: `${labels.totalDebit} (₹)`, type: String, fontWeight: 'bold', backgroundColor: '#fde5e1', textColor: '#ad3d2b' },
       { value: `${labels.netExpense} (₹)`, type: String, fontWeight: 'bold', backgroundColor: '#eee9fc', textColor: '#5f45b5' },
       { value: labels.transactions, type: String, fontWeight: 'bold', backgroundColor: '#f5f2fd', textColor: '#2f2a42' },
     ],
     [
-      {
-        value: paiseToRupees(summary.debitPaise),
-        type: Number,
-        format: MONEY_FORMAT,
-        fontWeight: 'bold',
-        textColor: '#ad3d2b',
-        align: 'right',
-        bottomBorderStyle: 'thin',
-        bottomBorderColor: '#ebe6f8',
-      },
       {
         value: paiseToRupees(summary.creditPaise),
         type: Number,
         format: MONEY_FORMAT,
         fontWeight: 'bold',
         textColor: '#1c7352',
+        align: 'right',
+        bottomBorderStyle: 'thin',
+        bottomBorderColor: '#ebe6f8',
+      },
+      {
+        value: paiseToRupees(summary.debitPaise),
+        type: Number,
+        format: MONEY_FORMAT,
+        fontWeight: 'bold',
+        textColor: '#ad3d2b',
         align: 'right',
         bottomBorderStyle: 'thin',
         bottomBorderColor: '#ebe6f8',
@@ -211,8 +211,8 @@ export function buildExcelRows(input: ExcelReportInput): Row[] {
     [
       { value: labels.colDate, type: String, fontWeight: 'bold', backgroundColor: '#f5f2fd', bottomBorderStyle: 'thin', bottomBorderColor: '#8d84a8' },
       { value: labels.colLedger, type: String, fontWeight: 'bold', backgroundColor: '#f5f2fd', bottomBorderStyle: 'thin', bottomBorderColor: '#8d84a8' },
-      { value: `${labels.colDebit} (₹)`, type: String, fontWeight: 'bold', align: 'right', backgroundColor: '#f5f2fd', bottomBorderStyle: 'thin', bottomBorderColor: '#8d84a8' },
       { value: `${labels.colCredit} (₹)`, type: String, fontWeight: 'bold', align: 'right', backgroundColor: '#f5f2fd', bottomBorderStyle: 'thin', bottomBorderColor: '#8d84a8' },
+      { value: `${labels.colDebit} (₹)`, type: String, fontWeight: 'bold', align: 'right', backgroundColor: '#f5f2fd', bottomBorderStyle: 'thin', bottomBorderColor: '#8d84a8' },
     ],
   )
 
@@ -224,11 +224,11 @@ export function buildExcelRows(input: ExcelReportInput): Row[] {
     rows.push([
       { value: formatDay(entry.date, language), type: String },
       { value: ledgerText, type: String, wrap: true },
-      isDebit
-        ? { value: paiseToRupees(entry.amount_paise), type: Number, format: MONEY_FORMAT, textColor: '#ad3d2b', align: 'right' }
-        : null,
       !isDebit
         ? { value: paiseToRupees(entry.amount_paise), type: Number, format: MONEY_FORMAT, textColor: '#1c7352', align: 'right' }
+        : null,
+      isDebit
+        ? { value: paiseToRupees(entry.amount_paise), type: Number, format: MONEY_FORMAT, textColor: '#ad3d2b', align: 'right' }
         : null,
     ])
   }
@@ -255,11 +255,11 @@ export function buildExcelRows(input: ExcelReportInput): Row[] {
       bottomBorderColor: '#8d84a8',
     },
     {
-      value: paiseToRupees(summary.debitPaise),
+      value: paiseToRupees(summary.creditPaise),
       type: Number,
       format: MONEY_FORMAT,
       fontWeight: 'bold',
-      textColor: '#ad3d2b',
+      textColor: '#1c7352',
       align: 'right',
       backgroundColor: '#f5f2fd',
       topBorderStyle: 'thin',
@@ -268,11 +268,11 @@ export function buildExcelRows(input: ExcelReportInput): Row[] {
       bottomBorderColor: '#8d84a8',
     },
     {
-      value: paiseToRupees(summary.creditPaise),
+      value: paiseToRupees(summary.debitPaise),
       type: Number,
       format: MONEY_FORMAT,
       fontWeight: 'bold',
-      textColor: '#1c7352',
+      textColor: '#ad3d2b',
       align: 'right',
       backgroundColor: '#f5f2fd',
       topBorderStyle: 'thin',

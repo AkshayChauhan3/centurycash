@@ -1,25 +1,102 @@
-/** Cash accounts and the permanent hisab lock. */
+/** Accounts across Credit, Debit, General Expense, and Receivable Amount categories, plus hisab locks. */
 
 import { Hono } from 'hono'
 import type { Transaction } from 'firebase-admin/firestore'
 import { z } from 'zod'
 import { adminOnly, canSeeBalance, canUse, type Env, isAdmin, loggedIn, type User } from './auth.ts'
 import { ApiError, notFound } from './errors.ts'
-import { body, day, name, openingBalance, present, today } from './fields.ts'
+import { body, day, entryType, name, openingBalance, present, today } from './fields.ts'
 import { db, inTransaction, record } from './firebase.ts'
 import { balance, totals } from './totals.ts'
 
+export const GENERAL_EXPENSE_ACCOUNT_ID = 'general-expense'
+export const RECEIVABLE_ACCOUNT_ID = 'receivable-amount'
+export const LEGACY_STANDALONE_ACCOUNT_ID = 'standalone'
+
+export type AccountCategory = 'in' | 'out' | 'general_expense' | 'receivable'
+
 export type AccountData = {
   name: string
+  category?: AccountCategory
   active: boolean
   opening_balance_paise: number
   locked_through: string | null
+  system?: boolean
+}
+
+const SYSTEM_ACCOUNTS: { id: string; data: AccountData }[] = [
+  {
+    id: GENERAL_EXPENSE_ACCOUNT_ID,
+    data: {
+      name: 'General Expense',
+      category: 'general_expense',
+      active: true,
+      opening_balance_paise: 0,
+      locked_through: null,
+      system: true,
+    },
+  },
+  {
+    id: RECEIVABLE_ACCOUNT_ID,
+    data: {
+      name: 'Receivable Amount',
+      category: 'receivable',
+      active: true,
+      opening_balance_paise: 0,
+      locked_through: null,
+      system: true,
+    },
+  },
+]
+
+export function isSystemAccount(id: string): boolean {
+  return id === GENERAL_EXPENSE_ACCOUNT_ID || id === RECEIVABLE_ACCOUNT_ID
+}
+
+/** Ensures the two dedicated system accounts always exist in Firestore. */
+export async function ensureSystemAccounts(): Promise<void> {
+  await Promise.all(
+    SYSTEM_ACCOUNTS.map(async ({ id, data }) => {
+      const ref = record('accounts', id)
+      const snap = await ref.get()
+      if (!snap.exists) {
+        await ref.set(data)
+      }
+    }),
+  )
 }
 
 export async function readAccount(id: string, transaction?: Transaction) {
   const doc = record('accounts', id)
   const found = await (transaction ? transaction.get(doc) : doc.get())
-  return found.data() as AccountData | undefined
+  if (found.exists) return found.data() as AccountData
+  const sys = SYSTEM_ACCOUNTS.find((item) => item.id === id)
+  if (sys) return sys.data
+  return undefined
+}
+
+/** Resolves an account's category, inferring it from historical entries for legacy records. */
+export async function resolveCategory(
+  id: string,
+  account: AccountData,
+  transaction?: Transaction,
+): Promise<AccountCategory> {
+  if (id === GENERAL_EXPENSE_ACCOUNT_ID) return 'general_expense'
+  if (id === RECEIVABLE_ACCOUNT_ID) return 'receivable'
+  if (
+    account.category === 'in' ||
+    account.category === 'out' ||
+    account.category === 'general_expense' ||
+    account.category === 'receivable'
+  ) {
+    return account.category
+  }
+  const sums = await totals({ account_id: id }, transaction)
+  if (sums.in_paise > 0 && sums.out_paise === 0) return 'in'
+  if (sums.out_paise > 0 && sums.in_paise === 0) return 'out'
+  if (sums.out_paise > sums.in_paise) return 'out'
+  if (sums.in_paise > sums.out_paise) return 'in'
+  return account.opening_balance_paise > 0 ? 'in' : 'out'
 }
 
 /** Those in use first, then by name. */
@@ -30,18 +107,25 @@ export function byName(a: { active: boolean; name: string }, b: { active: boolea
 }
 
 export async function listAccounts(user: User) {
+  await ensureSystemAccounts()
   const { docs } = await db().collection('accounts').get()
   const rows = docs
-    .filter((doc) => canUse(user, doc.id))
+    .filter((doc) => isSystemAccount(doc.id) || canUse(user, doc.id))
     .map(async (doc) => {
-      const { name, active, locked_through, opening_balance_paise } = doc.data() as AccountData
+      const data = doc.data() as AccountData
+      const { name, active, locked_through, opening_balance_paise, system } = data
+      const category = await resolveCategory(doc.id, data)
+      const isSys = Boolean(system || isSystemAccount(doc.id))
+      const includeBalance = isAdmin(user) || (!isSys && canSeeBalance(user, doc.id))
       return {
         id: doc.id,
         name,
+        category,
         active,
         locked_through,
+        ...(isSys && { system: true }),
         ...(isAdmin(user) && { opening_balance_paise }),
-        ...(canSeeBalance(user, doc.id) && {
+        ...(includeBalance && {
           balance_paise: await balance(doc.id, opening_balance_paise),
         }),
       }
@@ -67,7 +151,6 @@ async function lockSummary(accountId: string, through: string, transaction?: Tra
     throw new ApiError(409, 'LOCK_MUST_MOVE_FORWARD', { locked_through: locked })
   }
 
-  // Everything up to the date; what was settled earlier is taken off.
   const [everything, before] = await Promise.all([
     totals({ account_id: accountId, end: through }, transaction),
     locked
@@ -87,10 +170,12 @@ async function lockSummary(accountId: string, through: string, transaction?: Tra
 
 const NewAccount = z.strictObject({
   name,
+  category: entryType,
   opening_balance_paise: openingBalance.default(0),
 })
 const AccountChanges = z.strictObject({
   name: name.nullish(),
+  category: entryType.nullish(),
   opening_balance_paise: openingBalance.nullish(),
   active: z.boolean().nullish(),
 })
@@ -108,6 +193,7 @@ export const accounts = new Hono<Env>()
   .get('/', async (c) => c.json(await listAccounts(c.get('user'))))
   .use(adminOnly)
   .post('/', async (c) => {
+    await ensureSystemAccounts()
     const account = await body(c, NewAccount)
     await refuseTakenName(account.name)
     const doc = await db()
@@ -118,6 +204,11 @@ export const accounts = new Hono<Env>()
   .patch('/:id', async (c) => {
     const id = c.req.param('id')
     const changes = present(await body(c, AccountChanges))
+    if (isSystemAccount(id)) {
+      delete changes.category
+      delete changes.active
+      delete changes.name
+    }
     if (changes.name) await refuseTakenName(changes.name, id)
 
     await inTransaction(async (transaction) => {
@@ -160,4 +251,15 @@ export const accounts = new Hono<Env>()
       return summary
     })
     return c.json(settled)
+  })
+  .delete('/:id', async (c) => {
+    const id = c.req.param('id')
+    if (isSystemAccount(id)) throw new ApiError(409, 'ACCOUNT_SYSTEM')
+    const account = await readAccount(id)
+    if (!account) throw notFound()
+    if (account.locked_through) throw new ApiError(409, 'ENTRY_LOCKED', { locked_through: account.locked_through })
+    const existing = await totals({ account_id: id })
+    if (existing.count > 0) throw new ApiError(409, 'ACCOUNT_HAS_ENTRIES')
+    await record('accounts', id).delete()
+    return c.json({ id, deleted: true })
   })

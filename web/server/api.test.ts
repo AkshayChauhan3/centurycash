@@ -8,7 +8,7 @@ let shop: string
 beforeEach(async () => {
   await freshFirebase()
   admin = await person(...ADMIN)
-  shop = (await admin('POST', '/accounts', { name: 'Shop Cash' })).data.id
+  shop = (await admin('POST', '/accounts', { name: 'Shop Cash', category: 'out' })).data.id
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -88,4 +88,16 @@ test('length counts letters, so 500 emoji fit in a note', async () => {
   expect((await admin('POST', '/entries', entry(shop, { note }))).data.note).toBe(note)
   const long = await admin('POST', '/entries', entry(shop, { note: `${note}x` }))
   expect(long.data.field).toBe('note')
+})
+
+test('debit and credit accounts reject opposite entry types', async () => {
+  const sales = (await admin('POST', '/accounts', { name: 'Cash Sales', category: 'in' })).data.id
+  expect((await admin('POST', '/entries', entry(shop, { type: 'in' }))).data.code).toBe(
+    'ACCOUNT_TYPE_MISMATCH',
+  )
+  expect((await admin('POST', '/entries', entry(sales, { type: 'out' }))).data.code).toBe(
+    'ACCOUNT_TYPE_MISMATCH',
+  )
+  expect((await admin('POST', '/entries', entry(shop, { type: 'out' }))).status).toBe(201)
+  expect((await admin('POST', '/entries', entry(sales, { type: 'in' }))).status).toBe(201)
 })

@@ -97,19 +97,19 @@ test('buildExcelRows places debit and credit in separate numeric columns with ma
     },
   })
 
-  // Header + 2 data rows + totals row.
+  // Header + 2 data rows + totals row. Credit is column 2, Debit is column 3.
   const dataRows = rows.slice(-3, -1)
-  expect(dataRows[0][2]).toMatchObject({ value: 1500.5, type: Number })
-  expect(dataRows[0][3]).toBeNull()
+  expect(dataRows[0][2]).toBeNull()
+  expect(dataRows[0][3]).toMatchObject({ value: 1500.5, type: Number })
   expect(dataRows[1][1]).toMatchObject({ value: 'Fuel Expenses' })
-  expect(dataRows[1][2]).toBeNull()
-  expect(dataRows[1][3]).toMatchObject({ value: 200, type: Number })
+  expect(dataRows[1][2]).toMatchObject({ value: 200, type: Number })
+  expect(dataRows[1][3]).toBeNull()
 
   const totalRow = rows.at(-1)!
   expect(totalRow[0]).toMatchObject({ value: 'Total' })
   expect(totalRow[1]).toMatchObject({ value: 'Transactions: 2' })
-  expect(totalRow[2]).toMatchObject({ value: 1500.5, type: Number })
-  expect(totalRow[3]).toMatchObject({ value: 200, type: Number })
+  expect(totalRow[2]).toMatchObject({ value: 200, type: Number })
+  expect(totalRow[3]).toMatchObject({ value: 1500.5, type: Number })
 })
 
 test('fetchAllEntries follows cursor pages and reports truncation when capped', async () => {

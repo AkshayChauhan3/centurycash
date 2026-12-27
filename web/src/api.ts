@@ -2,7 +2,11 @@
 
 export type EntryType = 'in' | 'out'
 
-export const STANDALONE_ACCOUNT_ID = 'standalone'
+export const GENERAL_EXPENSE_ACCOUNT_ID = 'general-expense'
+export const RECEIVABLE_ACCOUNT_ID = 'receivable-amount'
+export const LEGACY_STANDALONE_ACCOUNT_ID = 'standalone'
+
+export type AccountCategory = 'in' | 'out' | 'general_expense' | 'receivable'
 
 export type Me = {
   id: string
@@ -15,8 +19,10 @@ export type Me = {
 export type Account = {
   id: string
   name: string
+  category: AccountCategory
   active: boolean
   locked_through: string | null
+  system?: boolean
   opening_balance_paise?: number
   /** Missing when this person may not see it. */
   balance_paise?: number
@@ -60,10 +66,32 @@ export type LockSummary = Totals & {
   closing_paise: number
 }
 
+export type DailyBalance = {
+  date: string
+  opening_paise: number
+  credit_paise: number
+  general_expense_paise: number
+  receivable_paise: number
+  day_net_paise: number
+  closing_paise: number
+  next_opening_paise: number
+  credit_count: number
+  general_expense_count: number
+  receivable_count: number
+  previous_date?: string | null
+  finalized?: boolean
+  finalized_by_name?: string
+  finalized_at?: string
+  recalculated_at?: string
+  needs_recalculation?: boolean
+}
+
 export type DashboardData = {
   balance_paise: number
   totals: Totals
-  standalone: Totals
+  general_expense: Totals
+  receivable: Totals
+  today_balance: DailyBalance
   accounts: Account[]
   users: (Totals & { id: string; name: string })[]
   days: (Totals & { date: string })[]
@@ -71,6 +99,12 @@ export type DashboardData = {
 
 export type HisabRow = { label: string; amount_paise: number }
 export type HisabStaffRow = { name: string; remark: string }
+export type DailyFixedSheet = {
+  date: string
+  saved: boolean
+  rows: HisabRow[]
+  total_paise: number
+}
 export type HisabSheet = {
   date: string
   saved: boolean
@@ -79,8 +113,8 @@ export type HisabSheet = {
   payables: HisabRow[]
   staff_absent: HisabStaffRow[]
   online_in: HisabRow[]
-  expenses: HisabRow[]
-  settlement: HisabRow[]
+  general_expense_sheet_paise: number
+  pending_to_receive_paise: number
   updated_at?: string
 }
 

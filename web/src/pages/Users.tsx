@@ -1,6 +1,7 @@
 import { KeyRound, NotebookText, Pencil, Plus } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router'
+import { splitAccountsByCategory } from '../accounts'
 import { type Access, type Account, api, type User } from '../api'
 import { Check, Empty, Field, focusFirstMistake, Problem, Sheet, useToast, Waiting } from '../components/ui'
 import { type Key, useI18n } from '../i18n'
@@ -45,7 +46,7 @@ export function UsersPage() {
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
           {staff.map((user) => {
-            const assigned = accounts.data!.filter((row) => row.id in user.accounts)
+            const assigned = accounts.data!.filter((row) => !row.system && row.id in user.accounts)
             return (
               <li key={user.id} className="panel flex min-w-0 flex-col gap-4 p-4">
                 <div className="min-w-0">
@@ -56,13 +57,20 @@ export function UsersPage() {
                 {assigned.length ? (
                   <ul className="flex flex-col gap-1">
                     {assigned.map((row) => (
-                      <li key={row.id} className="flex flex-wrap gap-x-2">
+                      <li key={row.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <Link
                           to={`/entries?account_id=${encodeURIComponent(row.id)}`}
                           className="wrap-anywhere underline decoration-line underline-offset-4 hover:decoration-accent"
                         >
                           {row.name}
                         </Link>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                            row.category === 'in' ? 'bg-in-soft text-in' : 'bg-out-soft text-out'
+                          }`}
+                        >
+                          {t(row.category === 'in' ? 'cash_in' : 'cash_out')}
+                        </span>
                         {user.accounts[row.id].can_see_balance && (
                           <span className="text-muted">({t('user.sees_balance')})</span>
                         )}
@@ -166,6 +174,24 @@ function UserSheet({
   const [mistakes, setMistakes] = useState<{ name?: Key; username?: Key; pin?: Key }>({})
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
+  const [askingDelete, setAskingDelete] = useState(false)
+
+  async function remove(close: () => void) {
+    if (!user) return
+    setBusy(true)
+    setError(null)
+    try {
+      await api.delete(`/users/${user.id}`)
+      toast('user.deleted')
+      onSaved()
+      close()
+    } catch (problem) {
+      setError(problem)
+      setAskingDelete(false)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   function assign(id: string, on: boolean) {
     setAccess(({ [id]: _, ...rest }) => (on ? { ...rest, [id]: { can_see_balance: false } } : rest))
@@ -241,33 +267,51 @@ function UserSheet({
           <fieldset>
             <legend className="font-medium">{t('user.accounts')}</legend>
             {!accounts.length && <p className="text-muted">{t('account.none')}</p>}
-            <ul className="divide-y divide-line">
-              {accounts.map((row) => (
-                <li key={row.id} className="py-1">
-                  <Check
-                    label={row.name}
-                    checked={row.id in access}
-                    onChange={(event) => assign(row.id, event.target.checked)}
-                  />
-                  {row.id in access && (
-                    <div className="ps-8">
-                      <Check
-                        label={
-                          <>
-                            {t('user.see_balance')}
-                            <span className="sr-only">: {row.name}</span>
-                          </>
-                        }
-                        checked={access[row.id].can_see_balance}
-                        onChange={(event) =>
-                          setAccess({ ...access, [row.id]: { can_see_balance: event.target.checked } })
-                        }
-                      />
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+            {(() => {
+              const groups = splitAccountsByCategory(accounts)
+              const renderGroup = (label: string, tone: string, rows: Account[]) =>
+                rows.length > 0 && (
+                  <div className="mt-2">
+                    <p className={`text-xs font-semibold tracking-wide uppercase ${tone}`}>{label}</p>
+                    <ul className="divide-y divide-line">
+                      {rows.map((row) => (
+                        <li key={row.id} className="py-1">
+                          <Check
+                            label={row.name}
+                            checked={row.id in access}
+                            onChange={(event) => assign(row.id, event.target.checked)}
+                          />
+                          {row.id in access && (
+                            <div className="ps-8">
+                              <Check
+                                label={
+                                  <>
+                                    {t('user.see_balance')}
+                                    <span className="sr-only">: {row.name}</span>
+                                  </>
+                                }
+                                checked={access[row.id].can_see_balance}
+                                onChange={(event) =>
+                                  setAccess({
+                                    ...access,
+                                    [row.id]: { can_see_balance: event.target.checked },
+                                  })
+                                }
+                              />
+                            </div>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )
+              return (
+                <>
+                  {renderGroup(t('account.category_debit'), 'text-out', groups.debit)}
+                  {renderGroup(t('account.category_credit'), 'text-in', groups.credit)}
+                </>
+              )
+            })()}
           </fieldset>
           {user && (
             <Check
@@ -278,9 +322,44 @@ function UserSheet({
             />
           )}
           {error !== null && <Problem>{explain(error)}</Problem>}
-          <button className="btn btn-main" disabled={busy}>
-            {t(busy ? 'saving' : 'save')}
-          </button>
+          {askingDelete ? (
+            <div className="flex flex-col gap-3 rounded-lg bg-sunken p-3">
+              <p className="font-medium">{t('user.delete_ask')}</p>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  className="btn btn-out grow"
+                  disabled={busy}
+                  onClick={() => void remove(close)}
+                >
+                  {t('entry.delete_yes')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-quiet grow"
+                  onClick={() => setAskingDelete(false)}
+                >
+                  {t('cancel')}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-3">
+              <button className="btn btn-main grow-3" disabled={busy}>
+                {t(busy ? 'saving' : 'save')}
+              </button>
+              {user && (
+                <button
+                  type="button"
+                  className="btn btn-quiet grow text-out"
+                  disabled={busy}
+                  onClick={() => setAskingDelete(true)}
+                >
+                  {t('user.delete')}
+                </button>
+              )}
+            </div>
+          )}
         </form>
       )}
     </Sheet>

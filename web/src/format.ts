@@ -13,6 +13,16 @@ function toLatinDigits(text: string): string {
   })
 }
 
+/** Strips non-numeric characters, keeps at most one dot and two decimal digits. */
+export function sanitizeAmountInput(text: string): string {
+  const digitsAndDots = toLatinDigits(text).replace(/[^0-9.]/g, '')
+  const dot = digitsAndDots.indexOf('.')
+  if (dot === -1) return digitsAndDots
+  const whole = digitsAndDots.slice(0, dot)
+  const fraction = digitsAndDots.slice(dot + 1).replaceAll('.', '').slice(0, 2)
+  return `${whole}.${fraction}`
+}
+
 /** "1,500.50" to 150050. Null when it is not a clear amount. */
 export function parseAmount(text: string): number | null {
   const clean = toLatinDigits(text).replace(/[,\s₹]/g, '')

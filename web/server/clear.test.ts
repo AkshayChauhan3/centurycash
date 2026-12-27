@@ -12,7 +12,7 @@ const DELETE = { confirm: 'DELETE' }
 beforeEach(async () => {
   await freshFirebase()
   admin = await person(...ADMIN)
-  shop = (await admin('POST', '/accounts', { name: 'Shop Cash' })).data.id
+  shop = (await admin('POST', '/accounts', { name: 'Shop Cash', category: 'out' })).data.id
   await admin('POST', '/users', { ...ramesh, accounts: { [shop]: {} } })
 })
 afterEach(() => {
@@ -54,7 +54,7 @@ test('everything goes, locked hisab and history too, and only the admin stays', 
   expect(await signIn('ramesh', '123456')).toBeUndefined()
 
   // The admin is still logged in and can start again with the same names.
-  expect((await admin('POST', '/accounts', { name: 'Shop Cash' })).status).toBe(201)
+  expect((await admin('POST', '/accounts', { name: 'Shop Cash', category: 'out' })).status).toBe(201)
   expect((await admin('POST', '/users', ramesh)).status).toBe(201)
 })
 

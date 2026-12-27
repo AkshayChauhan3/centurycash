@@ -1,5 +1,11 @@
 import { ArrowDownLeft, ArrowUpRight, Lock } from 'lucide-react'
-import { type Account, type Entry, STANDALONE_ACCOUNT_ID } from '../api'
+import {
+  type Account,
+  type Entry,
+  GENERAL_EXPENSE_ACCOUNT_ID,
+  LEGACY_STANDALONE_ACCOUNT_ID,
+  RECEIVABLE_ACCOUNT_ID,
+} from '../api'
 import { formatDay } from '../format'
 import { useI18n } from '../i18n'
 import { Money } from './ui'
@@ -16,7 +22,7 @@ type Props = {
   onOpen: (entry: Entry) => void
 }
 
-/** The ledger: entries by day, clearly distinguishing standalone expenses from account-linked entries. */
+/** The ledger: entries by day, clearly showing Credit, Debit, General Expense, and Receivable Amount. */
 export function EntryList({
   entries,
   accounts,
@@ -38,14 +44,18 @@ export function EntryList({
           <ul className="panel divide-y divide-line overflow-hidden">
             {rows.map((entry) => {
               const isIn = entry.type === 'in'
-              const isStandalone = entry.account_id === STANDALONE_ACCOUNT_ID
+              const isGeneral =
+                entry.account_id === GENERAL_EXPENSE_ACCOUNT_ID ||
+                entry.account_id === LEGACY_STANDALONE_ACCOUNT_ID
+              const isReceivable = entry.account_id === RECEIVABLE_ACCOUNT_ID
               const Arrow = isIn ? ArrowDownLeft : ArrowUpRight
-              const until = !isStandalone
-                ? accounts.find((row) => row.id === entry.account_id)?.locked_through
-                : null
-              const title = isStandalone
-                ? entry.expense_name || t('account.standalone_short')
-                : accountName(entry.account_id)
+              const until = accounts.find((row) => row.id === entry.account_id)?.locked_through ?? null
+              const title = isGeneral
+                ? t('account.category_general_expense')
+                : isReceivable
+                  ? t('account.category_receivable')
+                  : accountName(entry.account_id)
+              const description = entry.note || entry.expense_name || ''
               return (
                 <li
                   key={entry.id}
@@ -66,12 +76,22 @@ export function EntryList({
                     <span className="min-w-0 grow">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="font-medium wrap-anywhere">{title}</span>
-                        {isStandalone && (
-                          <span className="rounded-full bg-sunken px-2 py-0.5 text-xs font-medium text-accent-text">
-                            {t('account.standalone_short')}
+                        {isGeneral && (
+                          <span className="rounded-full bg-out-soft px-2 py-0.5 text-xs font-medium text-out">
+                            {t('account.category_general_expense')}
+                          </span>
+                        )}
+                        {isReceivable && (
+                          <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent-text">
+                            {t('account.category_receivable')}
                           </span>
                         )}
                       </span>
+                      {description && (
+                        <span className="line-clamp-1 text-sm wrap-anywhere text-ink/80">
+                          {description}
+                        </span>
+                      )}
                       <span className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
                         <span>{t(isIn ? 'cash_in' : 'cash_out')}</span>
                         {userName && <span className="wrap-anywhere">{userName(entry.user_id)}</span>}

@@ -1,4 +1,4 @@
-import { addDays, amountInput, chosenRange, formatDay, formatMoney, parseAmount, periodRange, today } from './format'
+import { addDays, amountInput, chosenRange, formatDay, formatMoney, parseAmount, periodRange, sanitizeAmountInput, today } from './format'
 
 test.each([
   ['500', 50000],
@@ -13,6 +13,24 @@ test.each([
 
 test.each(['', ' ', '.', '-5', '10.555', '1e3', 'abc', '1.2.3'])('refuses "%s"', (text) =>
   expect(parseAmount(text)).toBeNull(),
+)
+
+test.each([
+  ['', ''],
+  ['1234', '1234'],
+  ['123.4', '123.4'],
+  ['123.45', '123.45'],
+  ['123.4567', '123.45'],
+  ['12.3.4', '12.34'],
+  ['abc12def.34xyz', '12.34'],
+  ['₹1,250.50', '1250.50'],
+  ['-500', '500'],
+  ['1e5', '15'],
+  ['hello', ''],
+  ['.75', '.75'],
+  ['૫૦૦.૨૫', '500.25'],
+])('sanitizeAmountInput("%s") -> "%s"', (raw, expected) =>
+  expect(sanitizeAmountInput(raw)).toBe(expected),
 )
 
 test('money uses Indian grouping and shows paise only when there are some', () => {

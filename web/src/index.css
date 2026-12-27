@@ -153,14 +153,16 @@
   }
 }
 
-/* Crisp vector PDF / print output for the Expense Ledger Report. */
+/* Crisp, dense vector PDF / print output for the Expense Ledger Report. */
 @page {
   size: A4 portrait;
-  margin: 12mm;
+  margin: 8mm;
 }
 @media print {
   body {
     background: #ffffff;
+    font-size: 11px;
+    line-height: 1.25;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }

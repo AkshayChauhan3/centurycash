@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { query, STANDALONE_ACCOUNT_ID, type Totals } from '../api'
+import { query, type Totals } from '../api'
 import { AddButtons, TotalsRow } from '../components/EntryList'
 import { Balance, Empty, Waiting } from '../components/ui'
 import { periodRange } from '../format'
@@ -11,9 +11,10 @@ import { NoAccount, useEntries } from './Entries'
 export function HomePage() {
   const { t } = useI18n()
   const me = useMe()
-  const totals = useData<Totals>(`/entries/totals${query(periodRange('month'))}`)
+  const totals = useData<Totals>(`/entries/totals${query(periodRange('today'))}`)
   const view = useEntries('/entries?limit=5', 'h3', totals.reload)
-  const balances = view.accounts?.filter((row) => row.balance_paise !== undefined) ?? []
+  const balances =
+    view.accounts?.filter((row) => !row.system && row.balance_paise !== undefined) ?? []
 
   if (view.error !== null || !view.entries || !view.accounts) {
     return (
@@ -26,14 +27,20 @@ export function HomePage() {
   return (
     <>
       <h1 className="text-2xl font-semibold wrap-anywhere">{me.name}</h1>
-      <AddButtons
-        onAdd={(type) => view.add(type, view.accounts!.length ? undefined : STANDALONE_ACCOUNT_ID)}
-        large
-      />
+      <AddButtons onAdd={view.add} large />
+
+      <div className="grid grid-cols-2 gap-3">
+        <Link to="/general-expense" className="btn btn-quiet">
+          {t('account.category_general_expense')}
+        </Link>
+        <Link to="/receivable-amount" className="btn btn-quiet">
+          {t('account.category_receivable')}
+        </Link>
+      </div>
 
       {totals.data && (
         <section className="panel flex flex-col gap-3 p-4">
-          <h2 className="font-semibold">{t('period.month')}</h2>
+          <h2 className="font-semibold">{t('period.today')}</h2>
           <TotalsRow inPaise={totals.data.in_paise} outPaise={totals.data.out_paise} />
         </section>
       )}
@@ -47,8 +54,17 @@ export function HomePage() {
                   to={`/entries${query({ account_id: row.id })}`}
                   className="flex items-start justify-between gap-4 py-3 last:pb-0"
                 >
-                  <span className="min-w-0 wrap-anywhere underline decoration-line underline-offset-4">
-                    {row.name}
+                  <span className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="wrap-anywhere underline decoration-line underline-offset-4">
+                      {row.name}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                        row.category === 'in' ? 'bg-in-soft text-in' : 'bg-out-soft text-out'
+                      }`}
+                    >
+                      {t(row.category === 'in' ? 'cash_in' : 'cash_out')}
+                    </span>
                   </span>
                   <span className="shrink-0 text-end">
                     <Balance paise={row.balance_paise!} className="text-lg font-semibold" />

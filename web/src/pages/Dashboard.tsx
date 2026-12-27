@@ -1,6 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { type DashboardData, query, STANDALONE_ACCOUNT_ID } from '../api'
+import { splitAccountsByCategory } from '../accounts'
+import {
+  type DashboardData,
+  GENERAL_EXPENSE_ACCOUNT_ID,
+  query,
+  RECEIVABLE_ACCOUNT_ID,
+} from '../api'
 import { DayChart } from '../components/DayChart'
 import { AddButtons, TotalsRow } from '../components/EntryList'
 import { PeriodPicker } from '../components/PeriodPicker'
@@ -12,7 +18,7 @@ import { useEntries } from './Entries'
 
 export function DashboardPage() {
   const { t } = useI18n()
-  const [period, setPeriod] = useState<Period>('month')
+  const [period, setPeriod] = useState<Period>('today')
   const [custom, setCustom] = useState<Range>({ start: '', end: '' })
   const { data, error, reload } = useData<DashboardData>(
     `/dashboard${query(chosenRange(period, custom))}`,
@@ -28,37 +34,10 @@ export function DashboardPage() {
       </>
     )
   }
-  if (!data.accounts.length) {
-    return (
-      <>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="text-2xl font-semibold">{t('nav.dashboard')}</h1>
-          <AddButtons onAdd={(type) => view.add(type, STANDALONE_ACCOUNT_ID)} />
-        </div>
-        {data.standalone.count > 0 && (
-          <Link
-            to={`/entries?account_id=${STANDALONE_ACCOUNT_ID}`}
-            className="panel flex items-center justify-between gap-4 p-4 hover:bg-page"
-          >
-            <div>
-              <h2 className="font-semibold">{t('dash.standalone')}</h2>
-              <p className="text-sm text-muted">{t('dash.standalone_hint')}</p>
-            </div>
-            <div className="text-end">
-              <Money paise={data.standalone.out_paise} className="text-xl font-semibold text-out" />
-              <p className="text-xs text-muted">{t('entries_count', { count: data.standalone.count })}</p>
-            </div>
-          </Link>
-        )}
-        <Empty title={t('account.none')} hint={t('account.none_hint')}>
-          <Link to="/accounts" className="btn btn-main">
-            {t('nav.accounts')}
-          </Link>
-        </Empty>
-        {view.sheet}
-      </>
-    )
-  }
+
+  const groups = splitAccountsByCategory(data.accounts)
+  const tb = data.today_balance
+
   return (
     <>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -67,114 +46,201 @@ export function DashboardPage() {
       </div>
       {error !== null && <Waiting error={error} retry={reload} />}
 
+      {/* Today's Closing Balance & Next Day Opening Carry-Forward */}
       <Link
-        to="/accounts"
-        className="flex flex-col gap-1 rounded-2xl bg-accent-soft px-5 py-5 transition-colors hover:bg-accent-soft/80 sm:px-6"
+        to="/closing"
+        className="panel flex flex-col gap-3 rounded-2xl border-accent/40 bg-accent-soft px-5 py-5 transition-colors hover:bg-accent-soft/80 sm:px-6"
       >
-        <h2 className="text-muted">{t('total_balance')}</h2>
-        <Balance paise={data.balance_paise} className="text-[clamp(1.5rem,8.5vw,2.25rem)] font-semibold sm:text-5xl" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold text-accent-text">{t('dash.daily_closing')}</h2>
+          <span className="text-sm font-medium text-accent-text underline underline-offset-4">
+            {t('nav.closing')} →
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+          <div>
+            <p className="text-xs text-muted">{t('closing.opening')}</p>
+            <Money paise={tb.opening_paise} className="text-lg font-semibold text-ink" />
+          </div>
+          <div>
+            <p className="text-xs text-muted">+ {t('cash_in')}</p>
+            <Money paise={tb.credit_paise} className="text-lg font-semibold text-in" />
+          </div>
+          <div>
+            <p className="text-xs text-muted">− {t('dash.general_expense')}</p>
+            <Money paise={tb.general_expense_paise} className="text-lg font-semibold text-out" />
+          </div>
+          <div>
+            <p className="text-xs text-muted">− {t('dash.receivable')}</p>
+            <Money paise={tb.receivable_paise} className="text-lg font-semibold text-accent-text" />
+          </div>
+          <div>
+            <p className="text-xs font-medium text-accent-text">{t('closing.next_opening')}</p>
+            <Money paise={tb.next_opening_paise} className="text-2xl font-bold text-accent-text" />
+          </div>
+        </div>
       </Link>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
-        <section className="panel flex min-w-0 flex-col gap-4 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold">{t('dash.accounts')}</h2>
-            <Link to="/hisab" className="text-sm font-medium text-accent-text hover:underline">
-              {t('nav.hisab')}
-            </Link>
-          </div>
-          <ul className="divide-y divide-line">
-            {data.accounts.map((row) => (
-              <li key={row.id}>
-                <Link
-                  to={`/entries${query({ account_id: row.id })}`}
-                  className="flex min-h-12 items-start justify-between gap-4 py-3"
-                >
-                  <span className="min-w-0">
-                    <span className="font-medium wrap-anywhere underline decoration-line underline-offset-4">
-                      {row.name}
-                    </span>
-                    {!row.active && (
-                      <span className="block text-sm text-muted">{t('account.inactive')}</span>
-                    )}
-                  </span>
-                  <span className="shrink-0 text-end">
-                    <Balance paise={row.balance_paise!} className="text-lg font-semibold" />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {data.standalone.count > 0 && (
-            <div className="border-t border-line pt-3">
-              <Link
-                to={`/entries${query({ account_id: STANDALONE_ACCOUNT_ID, ...forPeriod })}`}
-                className="flex items-start justify-between gap-4 py-1"
-              >
-                <span className="min-w-0">
-                  <span className="font-medium underline decoration-line underline-offset-4">
-                    {t('dash.standalone')}
-                  </span>
-                  <span className="block text-xs text-muted">
-                    {t('entries_count', { count: data.standalone.count })}
-                  </span>
-                </span>
-                <span className="shrink-0 text-end">
-                  <Money paise={data.standalone.out_paise} className="text-lg font-semibold text-out" />
-                </span>
+          <section className="panel flex min-w-0 flex-col gap-4 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold">{t('dash.accounts')}</h2>
+              <Link to="/hisab" className="text-sm font-medium text-accent-text hover:underline">
+                {t('nav.hisab')}
               </Link>
             </div>
-          )}
-        </section>
 
-        <section className="panel flex min-w-0 flex-col gap-4 p-4">
-          <div className="grid grid-cols-2 gap-3">
-            <PeriodPicker
-              period={period}
-              custom={custom}
-              onChange={(next, dates) => {
-                setPeriod(next)
-                setCustom(dates)
-              }}
-            />
-          </div>
-          <TotalsRow inPaise={data.totals.in_paise} outPaise={data.totals.out_paise} />
-          <h2 className="mt-2 text-lg font-semibold">{t('dash.users')}</h2>
-          {data.users.length ? (
-            <table className="w-full text-end">
-              <thead className="text-sm text-muted">
-                <tr>
-                  <th className="pb-2 text-start font-medium">{t('user.name')}</th>
-                  <th className="pb-2 font-medium">{t('cash_in')}</th>
-                  <th className="pb-2 font-medium">{t('cash_out')}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {data.users.map((row) => (
-                  <tr key={row.id}>
-                    <th className="py-3 text-start font-medium">
-                      <Link
-                        to={`/entries${query({ user_id: row.id, ...forPeriod })}`}
-                        className="wrap-anywhere underline decoration-line underline-offset-4"
-                      >
-                        {row.name}
-                      </Link>
-                    </th>
-                    <td className="ps-2">
-                      <Money paise={row.in_paise} />
-                    </td>
-                    <td className="ps-2">
-                      <Money paise={row.out_paise} />
-                    </td>
+            <div className="flex flex-col gap-4">
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  to="/general-expense"
+                  className="rounded-lg border border-out/30 bg-out-soft/30 p-3 hover:bg-out-soft/50"
+                >
+                  <p className="text-xs font-semibold text-out">{t('dash.general_expense')}</p>
+                  <Money paise={data.general_expense.out_paise} className="text-lg font-semibold text-out" />
+                  <p className="text-xs text-muted">
+                    {t('entries_count', { count: data.general_expense.count })}
+                  </p>
+                </Link>
+                <Link
+                  to="/receivable-amount"
+                  className="rounded-lg border border-accent/30 bg-accent-soft/30 p-3 hover:bg-accent-soft/50"
+                >
+                  <p className="text-xs font-semibold text-accent-text">{t('dash.receivable')}</p>
+                  <Money
+                    paise={data.receivable.out_paise}
+                    className="text-lg font-semibold text-accent-text"
+                  />
+                  <p className="text-xs text-muted">
+                    {t('entries_count', { count: data.receivable.count })}
+                  </p>
+                </Link>
+              </div>
+
+              {groups.debit.length > 0 && (
+                <div>
+                  <h3 className="mb-1 text-xs font-semibold tracking-wide text-out uppercase">
+                    {t('account.category_debit')}
+                  </h3>
+                  <ul className="divide-y divide-line">
+                    {groups.debit.map((row) => (
+                      <li key={row.id}>
+                        <Link
+                          to={`/entries${query({ account_id: row.id })}`}
+                          className="flex min-h-12 items-start justify-between gap-4 py-2.5"
+                        >
+                          <span className="min-w-0">
+                            <span className="font-medium wrap-anywhere underline decoration-line underline-offset-4">
+                              {row.name}
+                            </span>
+                            {!row.active && (
+                              <span className="block text-sm text-muted">{t('account.inactive')}</span>
+                            )}
+                          </span>
+                          <span className="shrink-0 text-end">
+                            <Balance paise={row.balance_paise!} className="text-lg font-semibold" />
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {groups.credit.length > 0 && (
+                <div>
+                  <h3 className="mb-1 text-xs font-semibold tracking-wide text-in uppercase">
+                    {t('account.category_credit')}
+                  </h3>
+                  <ul className="divide-y divide-line">
+                    {groups.credit.map((row) => (
+                      <li key={row.id}>
+                        <Link
+                          to={`/entries${query({ account_id: row.id })}`}
+                          className="flex min-h-12 items-start justify-between gap-4 py-2.5"
+                        >
+                          <span className="min-w-0">
+                            <span className="font-medium wrap-anywhere underline decoration-line underline-offset-4">
+                              {row.name}
+                            </span>
+                            {!row.active && (
+                              <span className="block text-sm text-muted">{t('account.inactive')}</span>
+                            )}
+                          </span>
+                          <span className="shrink-0 text-end">
+                            <Balance paise={row.balance_paise!} className="text-lg font-semibold" />
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </section>
+
+          <section className="panel flex min-w-0 flex-col gap-4 p-4">
+            <div className="grid grid-cols-2 gap-3">
+              <PeriodPicker
+                period={period}
+                custom={custom}
+                onChange={(next, dates) => {
+                  setPeriod(next)
+                  setCustom(dates)
+                }}
+              />
+            </div>
+            <TotalsRow inPaise={data.totals.in_paise} outPaise={data.totals.out_paise} />
+            <div className="flex flex-wrap gap-3 text-sm">
+              <Link
+                to={`/reports?account_id=${GENERAL_EXPENSE_ACCOUNT_ID}`}
+                className="text-accent-text hover:underline"
+              >
+                {t('account.category_general_expense')} report →
+              </Link>
+              <Link
+                to={`/reports?account_id=${RECEIVABLE_ACCOUNT_ID}`}
+                className="text-accent-text hover:underline"
+              >
+                {t('account.category_receivable')} report →
+              </Link>
+            </div>
+            <h2 className="mt-2 text-lg font-semibold">{t('dash.users')}</h2>
+            {data.users.length ? (
+              <table className="w-full text-end">
+                <thead className="text-sm text-muted">
+                  <tr>
+                    <th className="pb-2 text-start font-medium">{t('user.name')}</th>
+                    <th className="pb-2 font-medium">{t('cash_in')}</th>
+                    <th className="pb-2 font-medium">{t('cash_out')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <p className="text-muted">{t('dash.no_users')}</p>
-          )}
-        </section>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {data.users.map((row) => (
+                    <tr key={row.id}>
+                      <th className="py-3 text-start font-medium">
+                        <Link
+                          to={`/entries${query({ user_id: row.id, ...forPeriod })}`}
+                          className="wrap-anywhere underline decoration-line underline-offset-4"
+                        >
+                          {row.name}
+                        </Link>
+                      </th>
+                      <td className="ps-2">
+                        <Money paise={row.in_paise} />
+                      </td>
+                      <td className="ps-2">
+                        <Money paise={row.out_paise} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="text-muted">{t('dash.no_users')}</p>
+            )}
+          </section>
         </div>
 
         <section className="panel min-w-0 p-4">

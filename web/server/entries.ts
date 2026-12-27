@@ -1,16 +1,22 @@
-/** Credit and debit entries, including standalone expenses not tied to an account. */
+/** Credit, Debit, General Expense, and Receivable Amount entries. */
 
 import { type Context, Hono } from 'hono'
 import type { Timestamp, Transaction } from 'firebase-admin/firestore'
 import { z } from 'zod'
-import { readAccount } from './accounts.ts'
+import {
+  GENERAL_EXPENSE_ACCOUNT_ID,
+  isSystemAccount,
+  LEGACY_STANDALONE_ACCOUNT_ID,
+  readAccount,
+  RECEIVABLE_ACCOUNT_ID,
+  resolveCategory,
+} from './accounts.ts'
 import { canUse, type Env, isAdmin, loadUser, loggedIn, type User } from './auth.ts'
-import { ApiError, invalid, notFound } from './errors.ts'
+import { recalculateFinalizedFrom } from './daily-balance.ts'
+import { ApiError, notFound } from './errors.ts'
 import { amount, body, day, entryId, entryType, name, note, recordId, today } from './fields.ts'
 import { inTransaction, record } from './firebase.ts'
 import { entryQuery, type Filters, totals } from './totals.ts'
-
-export const STANDALONE_ACCOUNT_ID = 'standalone'
 
 const content = {
   account_id: recordId,
@@ -34,9 +40,16 @@ type EntryData = Omit<Content, 'expense_name'> & {
 }
 
 function normalizeContent(entry: Content): Omit<Content, 'expense_name'> & { expense_name?: string } {
-  if (entry.account_id === STANDALONE_ACCOUNT_ID) {
-    if (!entry.expense_name?.trim()) throw invalid('expense_name')
-    return { ...entry, expense_name: entry.expense_name.trim() }
+  // Keep legacy standalone entries readable and cleanly migrate them to General Expense on edit.
+  if (entry.account_id === LEGACY_STANDALONE_ACCOUNT_ID) {
+    const fallbackNote = entry.note || entry.expense_name || ''
+    return {
+      account_id: GENERAL_EXPENSE_ACCOUNT_ID,
+      type: 'out',
+      amount_paise: entry.amount_paise,
+      date: entry.date,
+      note: fallbackNote,
+    }
   }
   const { expense_name: _, ...linked } = entry
   return linked
@@ -47,12 +60,34 @@ function view(id: string, data: EntryData) {
   return { id, ...shown }
 }
 
-/** Stop unless this user may write in this account on this day. Standalone entries skip account checks. */
-async function refuseClosed(user: User, accountId: string, date: string, transaction: Transaction) {
-  if (accountId === STANDALONE_ACCOUNT_ID) return
+/** Stop unless this user may write in this account on this day and category matches. */
+async function refuseClosed(
+  user: User,
+  accountId: string,
+  date: string,
+  type: 'in' | 'out',
+  transaction: Transaction,
+  checkCategory = true,
+) {
+  if (accountId === GENERAL_EXPENSE_ACCOUNT_ID || accountId === RECEIVABLE_ACCOUNT_ID) {
+    if (checkCategory && type !== 'out') {
+      throw new ApiError(409, 'ACCOUNT_TYPE_MISMATCH', { category: 'out' })
+    }
+    const account = await readAccount(accountId, transaction)
+    const locked = account?.locked_through
+    if (locked && date <= locked) throw new ApiError(409, 'ENTRY_LOCKED', { locked_through: locked })
+    return
+  }
+
   const account = await readAccount(accountId, transaction)
-  if (!account || !canUse(user, accountId)) throw new ApiError(403, 'ACCOUNT_NOT_ASSIGNED')
+  if (!account || (!isSystemAccount(accountId) && !canUse(user, accountId))) {
+    throw new ApiError(403, 'ACCOUNT_NOT_ASSIGNED')
+  }
   if (!account.active) throw new ApiError(409, 'ACCOUNT_INACTIVE')
+  if (checkCategory) {
+    const category = await resolveCategory(accountId, account, transaction)
+    if (category !== type) throw new ApiError(409, 'ACCOUNT_TYPE_MISMATCH', { category })
+  }
   const locked = account.locked_through
   if (locked && date <= locked) throw new ApiError(409, 'ENTRY_LOCKED', { locked_through: locked })
 }
@@ -71,21 +106,20 @@ async function ownEntry(user: User, id: string, transaction?: Transaction): Prom
   return data
 }
 
-function add(caller: User, id: string, raw: Content) {
+async function add(caller: User, id: string, raw: Content) {
   const entry = normalizeContent(raw)
   const doc = record('entries', id)
-  return inTransaction(async (transaction) => {
+  const saved = await inTransaction(async (transaction) => {
     const [user, found] = await Promise.all([
       loadUser(caller.id, transaction),
       transaction.get(doc),
     ])
-    const saved = found.data() as EntryData | undefined
-    if (saved) {
-      // The same form sent twice: answer with the entry already saved.
-      if (saved.user_id !== user.id) throw new ApiError(409, 'ENTRY_ID_USED')
-      return saved
+    const existing = found.data() as EntryData | undefined
+    if (existing) {
+      if (existing.user_id !== user.id) throw new ApiError(409, 'ENTRY_ID_USED')
+      return existing
     }
-    await refuseClosed(user, entry.account_id, entry.date, transaction)
+    await refuseClosed(user, entry.account_id, entry.date, entry.type, transaction, true)
     const now = new Date()
     const data: EntryData = {
       ...entry,
@@ -98,19 +132,30 @@ function add(caller: User, id: string, raw: Content) {
     transaction.create(doc, data)
     return data
   })
+  await recalculateFinalizedFrom(saved.date)
+  return saved
 }
 
 /** Edit an entry, or delete it when there is no new content. Keeps the old values. */
-function change(caller: User, id: string, version: number, rawAfter: Content | null) {
+async function change(caller: User, id: string, version: number, rawAfter: Content | null) {
   const after = rawAfter ? normalizeContent(rawAfter) : null
   const doc = record('entries', id)
-  return inTransaction(async (transaction) => {
+  let earliestDate = ''
+  const result = await inTransaction(async (transaction) => {
     const user = await loadUser(caller.id, transaction)
     const old = await ownEntry(user, id, transaction)
     if (old.version !== version) throw new ApiError(409, 'ENTRY_CHANGED')
-    await refuseClosed(user, old.account_id, old.date, transaction)
-    if (after && (after.account_id !== old.account_id || after.date !== old.date)) {
-      await refuseClosed(user, after.account_id, after.date, transaction)
+    earliestDate = after && after.date < old.date ? after.date : old.date
+
+    if (old.account_id !== LEGACY_STANDALONE_ACCOUNT_ID) {
+      await refuseClosed(user, old.account_id, old.date, old.type, transaction, false)
+    }
+    if (
+      after &&
+      (after.account_id !== old.account_id || after.date !== old.date || after.type !== old.type)
+    ) {
+      const changedCategory = after.account_id !== old.account_id || after.type !== old.type
+      await refuseClosed(user, after.account_id, after.date, after.type, transaction, changedCategory)
     }
 
     const at = new Date()
@@ -135,6 +180,8 @@ function change(caller: User, id: string, version: number, rawAfter: Content | n
     })
     return { ...old, ...changes }
   })
+  if (earliestDate) await recalculateFinalizedFrom(earliestDate)
+  return result
 }
 
 const EntryFilters = z.object({
@@ -152,7 +199,6 @@ const Page = z.object({
 function filters(c: Context<Env>): Filters {
   const user = c.get('user')
   const asked = EntryFilters.parse(c.req.query())
-  // A user always gets only their own entries, whatever they ask for.
   return isAdmin(user) ? asked : { ...asked, user_id: user.id }
 }
 

@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 import { accounts } from './accounts.ts'
 import { auth } from './auth.ts'
 import { clear } from './clear.ts'
+import { dailyBalance } from './daily-balance.ts'
 import { dashboard } from './dashboard.ts'
 import { entries } from './entries.ts'
 import { answerError, notFound } from './errors.ts'
@@ -17,6 +18,7 @@ export const app = new Hono()
   .route('/users', users)
   .route('/entries', entries)
   .route('/dashboard', dashboard)
+  .route('/daily-balance', dailyBalance)
   .route('/hisab', hisab)
   .route('/data', clear)
   .route('/', auth)

@@ -69,6 +69,9 @@ export const clear = new Hono<Env>()
     const rest = await Promise.all([
       removeLogins(),
       remove(db().collection('entries')),
+      remove(db().collection('daily_balances')),
+      remove(db().collection('general_expense_sheets')),
+      remove(db().collection('receivable_pending_sheets')),
       remove(db().collection('hisab_sheets')),
       remove(db().collectionGroup('history')),
       remove(db().collectionGroup('locks')),

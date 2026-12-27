@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { accountMatchesFilterType, filterAccountsByType, splitAccountsByCategory } from '../accounts'
 import {
   type Account,
   api,
   type Entry,
   type EntryPage,
+  GENERAL_EXPENSE_ACCOUNT_ID,
+  LEGACY_STANDALONE_ACCOUNT_ID,
   query,
-  STANDALONE_ACCOUNT_ID,
+  RECEIVABLE_ACCOUNT_ID,
   type Totals,
   type User,
 } from '../api'
@@ -34,9 +37,11 @@ export function useEntries(path: string, dayHeading: 'h2' | 'h3', onChanged: () 
   useEffect(() => setOlder(null), [page.data])
 
   const accountName = (id: string) =>
-    id === STANDALONE_ACCOUNT_ID
-      ? t('account.standalone_short')
-      : accounts.data?.find((row) => row.id === id)?.name ?? '—'
+    id === GENERAL_EXPENSE_ACCOUNT_ID || id === LEGACY_STANDALONE_ACCOUNT_ID
+      ? t('account.category_general_expense')
+      : id === RECEIVABLE_ACCOUNT_ID
+        ? t('account.category_receivable')
+        : accounts.data?.find((row) => row.id === id)?.name ?? '—'
   const people = users.data
   const last = older ?? page.data
 
@@ -124,7 +129,7 @@ export function EntriesPage() {
   // Filters live in the address, so the dashboard can link to them and Back works.
   const [params, setParams] = useSearchParams()
   const value = (name: string) => params.get(name) ?? ''
-  const period = (value('period') || 'all') as Period
+  const period = (value('period') || 'today') as Period
   const custom = { start: value('start'), end: value('end') }
 
   function change(changes: Record<string, string>) {
@@ -150,6 +155,14 @@ export function EntriesPage() {
   const totals = useData<Totals>(`/entries/totals${filters}`)
   const view = useEntries(`/entries${filters}`, 'h2', totals.reload)
 
+  const accountFilter = value('account_id')
+  const typeFilter = value('type')
+  const accountGroups = splitAccountsByCategory(view.accounts ?? [])
+  const visibleAccountOptions =
+    typeFilter === 'in' || typeFilter === 'out'
+      ? filterAccountsByType(view.accounts ?? [], typeFilter)
+      : null
+
   const select = (name: string, label: string, options: [string, string][]) => (
     <Field label={label}>
       {(input) => (
@@ -157,7 +170,14 @@ export function EntriesPage() {
           {...input}
           className="input"
           value={value(name)}
-          onChange={(event) => change({ [name]: event.target.value })}
+          onChange={(event) => {
+            const nextVal = event.target.value
+            if (name === 'type' && !accountMatchesFilterType(view.accounts ?? [], accountFilter, nextVal)) {
+              change({ type: nextVal, account_id: '' })
+            } else {
+              change({ [name]: nextVal })
+            }
+          }}
         >
           <option value="">{t('all')}</option>
           {options.map(([id, text]) => (
@@ -179,14 +199,66 @@ export function EntriesPage() {
 
       <section aria-label={t('filter.title')} className="panel flex flex-col gap-4 p-4">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
-          {select(
-            'account_id',
-            t('filter.account'),
-            [
-              [STANDALONE_ACCOUNT_ID, t('account.standalone')],
-              ...(view.accounts ?? []).map((row): [string, string] => [row.id, row.name]),
-            ],
-          )}
+          <Field label={t('filter.account')}>
+            {(input) => (
+              <select
+                {...input}
+                className="input"
+                value={accountFilter}
+                onChange={(event) => change({ account_id: event.target.value })}
+              >
+                <option value="">{t('all')}</option>
+                {visibleAccountOptions ? (
+                  <>
+                    {typeFilter === 'out' && (
+                      <>
+                        <option value={GENERAL_EXPENSE_ACCOUNT_ID}>
+                          {t('account.category_general_expense')}
+                        </option>
+                        <option value={RECEIVABLE_ACCOUNT_ID}>
+                          {t('account.category_receivable')}
+                        </option>
+                      </>
+                    )}
+                    {visibleAccountOptions.map((row) => (
+                      <option key={row.id} value={row.id}>
+                        {row.name}
+                      </option>
+                    ))}
+                  </>
+                ) : (
+                  <>
+                    <optgroup label="Daily Closing Accounts">
+                      <option value={GENERAL_EXPENSE_ACCOUNT_ID}>
+                        {t('account.category_general_expense')}
+                      </option>
+                      <option value={RECEIVABLE_ACCOUNT_ID}>
+                        {t('account.category_receivable')}
+                      </option>
+                    </optgroup>
+                    {accountGroups.debit.length > 0 && (
+                      <optgroup label={t('account.category_debit')}>
+                        {accountGroups.debit.map((row) => (
+                          <option key={row.id} value={row.id}>
+                            {row.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {accountGroups.credit.length > 0 && (
+                      <optgroup label={t('account.category_credit')}>
+                        {accountGroups.credit.map((row) => (
+                          <option key={row.id} value={row.id}>
+                            {row.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </>
+                )}
+              </select>
+            )}
+          </Field>
           {isAdmin &&
             select(
               'user_id',
