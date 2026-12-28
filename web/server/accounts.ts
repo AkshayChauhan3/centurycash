@@ -1,4 +1,4 @@
-/** Accounts across Credit, Debit, General Expense, and Receivable Amount categories, plus hisab locks. */
+/** Accounts across Credit and Debit categories (including Special Debit Accounts), plus hisab locks. */
 
 import { Hono } from 'hono'
 import type { Transaction } from 'firebase-admin/firestore'
@@ -13,11 +13,12 @@ export const GENERAL_EXPENSE_ACCOUNT_ID = 'general-expense'
 export const RECEIVABLE_ACCOUNT_ID = 'receivable-amount'
 export const LEGACY_STANDALONE_ACCOUNT_ID = 'standalone'
 
-export type AccountCategory = 'in' | 'out' | 'general_expense' | 'receivable'
+export type AccountCategory = 'in' | 'out'
+type StoredAccountCategory = AccountCategory | 'general_expense' | 'receivable'
 
 export type AccountData = {
   name: string
-  category?: AccountCategory
+  category?: StoredAccountCategory
   active: boolean
   opening_balance_paise: number
   locked_through: string | null
@@ -29,7 +30,7 @@ const SYSTEM_ACCOUNTS: { id: string; data: AccountData }[] = [
     id: GENERAL_EXPENSE_ACCOUNT_ID,
     data: {
       name: 'General Expense',
-      category: 'general_expense',
+      category: 'out',
       active: true,
       opening_balance_paise: 0,
       locked_through: null,
@@ -40,7 +41,7 @@ const SYSTEM_ACCOUNTS: { id: string; data: AccountData }[] = [
     id: RECEIVABLE_ACCOUNT_ID,
     data: {
       name: 'Receivable Amount',
-      category: 'receivable',
+      category: 'out',
       active: true,
       opening_balance_paise: 0,
       locked_through: null,
@@ -53,7 +54,7 @@ export function isSystemAccount(id: string): boolean {
   return id === GENERAL_EXPENSE_ACCOUNT_ID || id === RECEIVABLE_ACCOUNT_ID
 }
 
-/** Ensures the two dedicated system accounts always exist in Firestore. */
+/** Ensures the two Special Debit Accounts always exist as Debit accounts in Firestore. */
 export async function ensureSystemAccounts(): Promise<void> {
   await Promise.all(
     SYSTEM_ACCOUNTS.map(async ({ id, data }) => {
@@ -61,6 +62,11 @@ export async function ensureSystemAccounts(): Promise<void> {
       const snap = await ref.get()
       if (!snap.exists) {
         await ref.set(data)
+      } else {
+        const current = snap.data() as AccountData
+        if (current.category !== 'out' || !current.system) {
+          await ref.update({ category: 'out', system: true })
+        }
       }
     }),
   )
@@ -69,26 +75,29 @@ export async function ensureSystemAccounts(): Promise<void> {
 export async function readAccount(id: string, transaction?: Transaction) {
   const doc = record('accounts', id)
   const found = await (transaction ? transaction.get(doc) : doc.get())
-  if (found.exists) return found.data() as AccountData
+  if (found.exists) {
+    const data = found.data() as AccountData
+    if (isSystemAccount(id)) {
+      return { ...data, category: 'out' as const, system: true }
+    }
+    return data
+  }
   const sys = SYSTEM_ACCOUNTS.find((item) => item.id === id)
   if (sys) return sys.data
   return undefined
 }
 
-/** Resolves an account's category, inferring it from historical entries for legacy records. */
+/** Resolves an account's category, mapping Special Debit Accounts and legacy values to 'out'. */
 export async function resolveCategory(
   id: string,
   account: AccountData,
   transaction?: Transaction,
 ): Promise<AccountCategory> {
-  if (id === GENERAL_EXPENSE_ACCOUNT_ID) return 'general_expense'
-  if (id === RECEIVABLE_ACCOUNT_ID) return 'receivable'
-  if (
-    account.category === 'in' ||
-    account.category === 'out' ||
-    account.category === 'general_expense' ||
-    account.category === 'receivable'
-  ) {
+  if (isSystemAccount(id)) return 'out'
+  if (account.category === 'general_expense' || account.category === 'receivable') {
+    return 'out'
+  }
+  if (account.category === 'in' || account.category === 'out') {
     return account.category
   }
   const sums = await totals({ account_id: id }, transaction)
@@ -126,7 +135,16 @@ export async function listAccounts(user: User) {
         ...(isSys && { system: true }),
         ...(isAdmin(user) && { opening_balance_paise }),
         ...(includeBalance && {
-          balance_paise: await balance(doc.id, opening_balance_paise),
+          balance_paise:
+            doc.id === GENERAL_EXPENSE_ACCOUNT_ID
+              ? await (async () => {
+                  const [base, legacy] = await Promise.all([
+                    balance(doc.id, opening_balance_paise),
+                    totals({ account_id: LEGACY_STANDALONE_ACCOUNT_ID }),
+                  ])
+                  return base + legacy.in_paise - legacy.out_paise
+                })()
+              : await balance(doc.id, opening_balance_paise),
         }),
       }
     })

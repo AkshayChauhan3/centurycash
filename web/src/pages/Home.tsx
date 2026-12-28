@@ -1,5 +1,10 @@
 import { Link } from 'react-router'
-import { query, type Totals } from '../api'
+import {
+  GENERAL_EXPENSE_ACCOUNT_ID,
+  query,
+  RECEIVABLE_ACCOUNT_ID,
+  type Totals,
+} from '../api'
 import { AddButtons, TotalsRow } from '../components/EntryList'
 import { Balance, Empty, Waiting } from '../components/ui'
 import { periodRange } from '../format'
@@ -30,10 +35,16 @@ export function HomePage() {
       <AddButtons onAdd={view.add} large />
 
       <div className="grid grid-cols-2 gap-3">
-        <Link to="/general-expense" className="btn btn-quiet">
+        <Link
+          to={`/entries${query({ account_id: GENERAL_EXPENSE_ACCOUNT_ID })}`}
+          className="btn btn-quiet"
+        >
           {t('account.category_general_expense')}
         </Link>
-        <Link to="/receivable-amount" className="btn btn-quiet">
+        <Link
+          to={`/entries${query({ account_id: RECEIVABLE_ACCOUNT_ID })}`}
+          className="btn btn-quiet"
+        >
           {t('account.category_receivable')}
         </Link>
       </div>

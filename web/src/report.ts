@@ -1,7 +1,15 @@
 /** Helpers for the Ledger-wise Expense Report and Excel export. */
 
 import type { Row, SheetOptions } from 'write-excel-file/browser'
-import { api, type Entry, type EntryPage, type Totals } from './api'
+import {
+  api,
+  type Entry,
+  type EntryPage,
+  GENERAL_EXPENSE_ACCOUNT_ID,
+  LEGACY_STANDALONE_ACCOUNT_ID,
+  RECEIVABLE_ACCOUNT_ID,
+  type Totals,
+} from './api'
 import { formatDay, type Range } from './format'
 
 export const REPORT_PAGE_LIMIT = 100
@@ -21,6 +29,115 @@ export function summarizeReport(totals: Totals): ReportSummary {
     creditPaise: totals.in_paise,
     netExpensePaise: totals.out_paise - totals.in_paise,
     count: totals.count,
+  }
+}
+
+export type AccountReportGroup = {
+  accountId: string
+  accountName: string
+  isSpecialDebit: boolean
+  /** All entries in this account within the selected date range, sorted chronologically. */
+  entries: Entry[]
+  debitEntries: Entry[]
+  creditEntries: Entry[]
+  debitTotalPaise: number
+  creditTotalPaise: number
+  /** Net debit for this account: Debit − Credit. Negative values mean net credit. */
+  netDebitPaise: number
+  hasBothSides: boolean
+  count: number
+}
+
+/** Filters entries inclusively to the selected date range. */
+export function filterEntriesByRange(entries: Entry[], range: Range): Entry[] {
+  return entries.filter((entry) => {
+    if (range.start && entry.date < range.start) return false
+    if (range.end && entry.date > range.end) return false
+    return true
+  })
+}
+
+/**
+ * Groups entries account-wise for PDF export.
+ * - Filters strictly to the selected date range.
+ * - Normalizes legacy standalone entries into General Expense.
+ * - Separates Debit and Credit entries under the same account heading.
+ * - Omits empty account sections.
+ */
+export function groupEntriesByAccount(
+  entries: Entry[],
+  options: {
+    range?: Range
+    accountName: (id: string) => string
+  },
+): AccountReportGroup[] {
+  const inRange = options.range ? filterEntriesByRange(entries, options.range) : entries
+  const byAccount = new Map<string, { debitEntries: Entry[]; creditEntries: Entry[] }>()
+
+  for (const entry of inRange) {
+    const id =
+      entry.account_id === LEGACY_STANDALONE_ACCOUNT_ID
+        ? GENERAL_EXPENSE_ACCOUNT_ID
+        : entry.account_id
+    let bucket = byAccount.get(id)
+    if (!bucket) {
+      bucket = { debitEntries: [], creditEntries: [] }
+      byAccount.set(id, bucket)
+    }
+    if (entry.type === 'out') bucket.debitEntries.push(entry)
+    else bucket.creditEntries.push(entry)
+  }
+
+  const byDateAsc = (a: Entry, b: Entry) =>
+    a.date < b.date ? -1 : a.date > b.date ? 1 : a.id.localeCompare(b.id)
+
+  const groups: AccountReportGroup[] = []
+  for (const [accountId, bucket] of byAccount) {
+    const count = bucket.debitEntries.length + bucket.creditEntries.length
+    if (count === 0) continue
+
+    const debitEntries = [...bucket.debitEntries].sort(byDateAsc)
+    const creditEntries = [...bucket.creditEntries].sort(byDateAsc)
+    const entriesInAccount = [...bucket.creditEntries, ...bucket.debitEntries].sort(byDateAsc)
+    const debitTotalPaise = debitEntries.reduce((sum, entry) => sum + entry.amount_paise, 0)
+    const creditTotalPaise = creditEntries.reduce((sum, entry) => sum + entry.amount_paise, 0)
+
+    groups.push({
+      accountId,
+      accountName: options.accountName(accountId),
+      isSpecialDebit:
+        accountId === GENERAL_EXPENSE_ACCOUNT_ID || accountId === RECEIVABLE_ACCOUNT_ID,
+      entries: entriesInAccount,
+      debitEntries,
+      creditEntries,
+      debitTotalPaise,
+      creditTotalPaise,
+      netDebitPaise: debitTotalPaise - creditTotalPaise,
+      hasBothSides: debitEntries.length > 0 && creditEntries.length > 0,
+      count,
+    })
+  }
+
+  return groups.sort((a, b) =>
+    a.accountName.localeCompare(b.accountName, undefined, { sensitivity: 'base' }),
+  )
+}
+
+/** Exact grand totals computed from account-wise report groups. */
+export function summarizeGroups(groups: AccountReportGroup[]): ReportSummary {
+  let debitPaise = 0
+  let creditPaise = 0
+  let count = 0
+  for (const group of groups) {
+    debitPaise += group.debitTotalPaise
+    creditPaise += group.creditTotalPaise
+    count += group.count
+  }
+  return {
+    debitPaise,
+    creditPaise,
+    netExpensePaise: debitPaise - creditPaise,
+    count,
   }
 }
 

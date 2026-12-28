@@ -146,9 +146,9 @@ export function EntrySheet({
   const viewPath =
     entry?.account_id === GENERAL_EXPENSE_ACCOUNT_ID ||
     entry?.account_id === LEGACY_STANDALONE_ACCOUNT_ID
-      ? '/general-expense'
+      ? `/entries?account_id=${GENERAL_EXPENSE_ACCOUNT_ID}`
       : entry?.account_id === RECEIVABLE_ACCOUNT_ID
-        ? '/receivable-amount'
+        ? `/entries?account_id=${RECEIVABLE_ACCOUNT_ID}`
         : entry
           ? `/entries?account_id=${encodeURIComponent(entry.account_id)}`
           : '/entries'
@@ -177,7 +177,9 @@ export function EntrySheet({
               onAccountCreated={onAccountCreated}
               onDone={(saved) => {
                 onChanged(saved)
-                close()
+                // Keep the popup open after creating a new entry so consecutive entries can be added.
+                // Close on delete or after editing an existing entry.
+                if (entry || !saved) close()
               }}
             />
           )}
@@ -292,7 +294,7 @@ function EntryForm({
   const accountSelectId = useId()
   const descriptionRef = useRef<HTMLInputElement>(null)
 
-  const [id] = useState(() => entry?.id ?? crypto.randomUUID())
+  const [id, setId] = useState(() => entry?.id ?? crypto.randomUUID())
   const [type, setType] = useState(startType)
   const [amount, setAmount] = useState(entry ? amountInput(entry.amount_paise) : '')
   const [description, setDescription] = useState(
@@ -304,7 +306,7 @@ function EntryForm({
     ...extraAccounts.filter((item) => !accounts.some((a) => a.id === item.id)),
   ]
 
-  // Strict category separation: ordinary Credit/Debit dropdowns NEVER include General Expense, Receivable Amount, or opposite category.
+  // Ordinary accounts match their category; Debit dropdown also includes Special Debit Accounts (General Expense & Receivable Amount).
   const matchingAccounts = lockedAccount
     ? allAccounts.filter((row) => row.id === startAccountId)
     : filterAccountsByType(allAccounts, type)
@@ -459,8 +461,33 @@ function EntryForm({
       const saved = entry
         ? await api.patch<Entry>(`/entries/${id}`, { ...content, version: entry.version })
         : await api.post<Entry>('/entries', { ...content, id })
-      toast('entry.saved')
+      if (entry) {
+        toast('entry.saved')
+        onDone(saved)
+        return
+      }
+      // Creating a new entry: notify, keep popup open, reset fields & generate a fresh UUID for the next entry.
+      toast('entry.created')
+      setId(crypto.randomUUID())
+      setDescription('')
+      setAmount('')
+      setAccountId(initialAccount)
+      onLockedChange(
+        initialAccount
+          ? allAccounts.find((row) => row.id === initialAccount)?.locked_through ?? null
+          : null,
+      )
+      setMistakes({})
+      setError(null)
+      onDateMistake(undefined)
+      setAddingAccount(false)
+      setNewAccountName('')
+      setAccountCreateError(null)
       onDone(saved)
+      requestAnimationFrame(() => {
+        if (!lockedAccount && !initialAccount) accountRef.current?.focus()
+        else descriptionRef.current?.focus()
+      })
     })
   }
 
@@ -471,12 +498,9 @@ function EntryForm({
       onDone(null)
     })
 
-  const badgeText =
-    accountId === GENERAL_EXPENSE_ACCOUNT_ID
-      ? t('account.category_general_expense')
-      : accountId === RECEIVABLE_ACCOUNT_ID
-        ? t('account.category_receivable')
-        : t(type === 'in' ? 'cash_in' : 'cash_out')
+  const badgeText = isSpecialAccount(accountId)
+    ? t('account.special_debit')
+    : t(type === 'in' ? 'cash_in' : 'cash_out')
 
   return (
     <form onSubmit={save} noValidate className="flex flex-col gap-4">
@@ -560,7 +584,9 @@ function EntryForm({
               </option>
               {dropdownAccounts.map((row) => (
                 <option key={row.id} value={row.id}>
-                  {row.name}
+                  {isSpecialAccount(row.id)
+                    ? `${row.name} (${t('account.special_debit')})`
+                    : row.name}
                 </option>
               ))}
             </>

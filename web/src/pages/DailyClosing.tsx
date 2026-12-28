@@ -7,7 +7,13 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { api, ApiError, type DailyBalance } from '../api'
+import {
+  api,
+  ApiError,
+  type DailyBalance,
+  GENERAL_EXPENSE_ACCOUNT_ID,
+  RECEIVABLE_ACCOUNT_ID,
+} from '../api'
 import { Check, Field, Money, Problem, useToast, Waiting } from '../components/ui'
 import { FIRST_DAY, formatDay, formatMoment, today } from '../format'
 import { useI18n } from '../i18n'
@@ -143,7 +149,7 @@ export function DailyClosingPage() {
               </Link>
 
               <Link
-                to={`/general-expense?date=${selectedDate}`}
+                to={`/entries?account_id=${GENERAL_EXPENSE_ACCOUNT_ID}&period=custom&start=${selectedDate}&end=${selectedDate}`}
                 className="panel flex flex-col gap-1 p-4 hover:bg-page"
               >
                 <p className="flex items-center gap-1.5 text-sm text-muted">
@@ -160,7 +166,7 @@ export function DailyClosingPage() {
               </Link>
 
               <Link
-                to={`/receivable-amount?date=${selectedDate}`}
+                to={`/entries?account_id=${RECEIVABLE_ACCOUNT_ID}&period=custom&start=${selectedDate}&end=${selectedDate}`}
                 className="panel flex flex-col gap-1 p-4 hover:bg-page"
               >
                 <p className="flex items-center gap-1.5 text-sm text-muted">

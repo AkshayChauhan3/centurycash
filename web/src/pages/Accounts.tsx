@@ -51,7 +51,7 @@ type Open =
   | { kind: 'lock'; account: Account }
   | { kind: 'entry'; type: EntryType; accountId: string; lockedAccount?: boolean }
 
-type CategoryTab = 'all' | 'in' | 'out' | 'special'
+type CategoryTab = 'all' | 'in' | 'out'
 
 export function AccountsPage() {
   const { t, language } = useI18n()
@@ -60,17 +60,18 @@ export function AccountsPage() {
   const [tab, setTab] = useState<CategoryTab>('all')
 
   const groups = splitAccountsByCategory(data ?? [])
-  const generalExp = groups.generalExpense[0]
-  const receivable = groups.receivable[0]
-  const regular = [...groups.credit, ...groups.debit]
+  const specialAccounts = groups.specialDebit
+  const generalExp = specialAccounts.find((a) => a.id === GENERAL_EXPENSE_ACCOUNT_ID)
+  const receivable = specialAccounts.find((a) => a.id === RECEIVABLE_ACCOUNT_ID)
+  const showSpecial = tab === 'all' || tab === 'out'
   const visible =
     tab === 'in'
       ? groups.credit
       : tab === 'out'
-        ? groups.debit
-        : tab === 'special'
-          ? []
-          : regular
+        ? groups.regularDebit
+        : [...groups.credit, ...groups.regularDebit]
+  const totalCount = groups.credit.length + groups.regularDebit.length + 2
+  const debitCount = groups.regularDebit.length + 2
 
   const addButtons = (
     <div className="flex flex-wrap gap-2">
@@ -104,10 +105,9 @@ export function AccountsPage() {
         <div role="tablist" aria-label={t('account.category')} className="flex flex-wrap gap-2">
           {(
             [
-              ['all', `${t('all')} (${regular.length + 2})`],
+              ['all', `${t('all')} (${totalCount})`],
               ['in', `${t('account.category_credit')} (${groups.credit.length})`],
-              ['out', `${t('account.category_debit')} (${groups.debit.length})`],
-              ['special', 'General & Receivable (2)'],
+              ['out', `${t('account.category_debit')} (${debitCount})`],
             ] as [CategoryTab, string][]
           ).map(([value, label]) => (
             <button
@@ -136,7 +136,7 @@ export function AccountsPage() {
         <Waiting error={error} retry={reload} />
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
-          {(tab === 'all' || tab === 'special') && (
+          {showSpecial && (
             <>
               <li className="panel flex min-w-0 flex-col gap-4 border-out/30 bg-out-soft/20 p-4">
                 <div className="flex items-start justify-between gap-4">
@@ -144,14 +144,14 @@ export function AccountsPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-lg font-semibold">
                         <Link
-                          to="/general-expense"
+                          to={`/entries?account_id=${GENERAL_EXPENSE_ACCOUNT_ID}`}
                           className="underline decoration-line underline-offset-4 hover:decoration-out"
                         >
                           {t('account.category_general_expense')}
                         </Link>
                       </h2>
                       <span className="rounded-full bg-out-soft px-2 py-0.5 text-xs font-semibold text-out">
-                        Daily Deduction
+                        {t('account.special_debit')}
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-muted">{t('account.general_expense_hint')}</p>
@@ -177,7 +177,10 @@ export function AccountsPage() {
                     <ArrowUpRight size={18} aria-hidden />
                     {t('account.add_general_expense')}
                   </button>
-                  <Link to="/general-expense" className="btn btn-quiet grow">
+                  <Link
+                    to={`/entries?account_id=${GENERAL_EXPENSE_ACCOUNT_ID}`}
+                    className="btn btn-quiet grow"
+                  >
                     <NotebookText size={18} aria-hidden />
                     {t('account.view_ledger')}
                   </Link>
@@ -194,14 +197,14 @@ export function AccountsPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="text-lg font-semibold">
                         <Link
-                          to="/receivable-amount"
+                          to={`/entries?account_id=${RECEIVABLE_ACCOUNT_ID}`}
                           className="underline decoration-line underline-offset-4 hover:decoration-accent"
                         >
                           {t('account.category_receivable')}
                         </Link>
                       </h2>
-                      <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-text">
-                        Daily Deduction
+                      <span className="rounded-full bg-out-soft px-2 py-0.5 text-xs font-semibold text-out">
+                        {t('account.special_debit')}
                       </span>
                     </div>
                     <p className="mt-1 text-sm text-muted">{t('account.receivable_hint')}</p>
@@ -227,7 +230,10 @@ export function AccountsPage() {
                     <Scale size={18} aria-hidden />
                     {t('account.add_receivable')}
                   </button>
-                  <Link to="/receivable-amount" className="btn btn-quiet grow">
+                  <Link
+                    to={`/entries?account_id=${RECEIVABLE_ACCOUNT_ID}`}
+                    className="btn btn-quiet grow"
+                  >
                     <NotebookText size={18} aria-hidden />
                     {t('account.view_ledger')}
                   </Link>
@@ -322,18 +328,18 @@ export function AccountsPage() {
           })}
         </ul>
       )}
-      {data && !visible.length && (tab === 'in' || tab === 'out') && (
+      {data && !visible.length && tab === 'in' && (
         <Empty
-          title={t(tab === 'in' ? 'account.no_credit_accounts' : 'account.no_debit_accounts')}
+          title={t('account.no_credit_accounts')}
           hint={t('account.category_hint')}
         >
           <button
             type="button"
-            className={`btn ${tab === 'in' ? 'btn-in' : 'btn-out'}`}
-            onClick={() => setOpen({ kind: 'edit', account: null, defaultCategory: tab })}
+            className="btn btn-in"
+            onClick={() => setOpen({ kind: 'edit', account: null, defaultCategory: 'in' })}
           >
             <Plus size={18} aria-hidden />
-            {t(tab === 'in' ? 'account.new_credit' : 'account.new_debit')}
+            {t('account.new_credit')}
           </button>
         </Empty>
       )}

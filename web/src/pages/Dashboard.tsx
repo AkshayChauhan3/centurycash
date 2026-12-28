@@ -86,45 +86,52 @@ export function DashboardPage() {
           <section className="panel flex min-w-0 flex-col gap-4 p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">{t('dash.accounts')}</h2>
-              <Link to="/hisab" className="text-sm font-medium text-accent-text hover:underline">
-                {t('nav.hisab')}
-              </Link>
             </div>
 
             <div className="flex flex-col gap-4">
-              <div className="grid grid-cols-2 gap-2">
-                <Link
-                  to="/general-expense"
-                  className="rounded-lg border border-out/30 bg-out-soft/30 p-3 hover:bg-out-soft/50"
-                >
-                  <p className="text-xs font-semibold text-out">{t('dash.general_expense')}</p>
-                  <Money paise={data.general_expense.out_paise} className="text-lg font-semibold text-out" />
-                  <p className="text-xs text-muted">
-                    {t('entries_count', { count: data.general_expense.count })}
-                  </p>
-                </Link>
-                <Link
-                  to="/receivable-amount"
-                  className="rounded-lg border border-accent/30 bg-accent-soft/30 p-3 hover:bg-accent-soft/50"
-                >
-                  <p className="text-xs font-semibold text-accent-text">{t('dash.receivable')}</p>
-                  <Money
-                    paise={data.receivable.out_paise}
-                    className="text-lg font-semibold text-accent-text"
-                  />
-                  <p className="text-xs text-muted">
-                    {t('entries_count', { count: data.receivable.count })}
-                  </p>
-                </Link>
-              </div>
+              <div>
+                <h3 className="mb-1 text-xs font-semibold tracking-wide text-out uppercase">
+                  {t('account.category_debit')}
+                </h3>
+                <div className="mb-2 grid grid-cols-2 gap-2">
+                  <Link
+                    to={`/entries${query({ account_id: GENERAL_EXPENSE_ACCOUNT_ID })}`}
+                    className="rounded-lg border border-out/30 bg-out-soft/30 p-3 hover:bg-out-soft/50"
+                  >
+                    <p className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-out">
+                      <span>{t('dash.general_expense')}</span>
+                      <span className="rounded-full bg-out-soft px-1.5 py-0.5 text-[10px] font-semibold text-out">
+                        {t('account.special_debit')}
+                      </span>
+                    </p>
+                    <Money paise={data.general_expense.out_paise} className="text-lg font-semibold text-out" />
+                    <p className="text-xs text-muted">
+                      {t('entries_count', { count: data.general_expense.count })}
+                    </p>
+                  </Link>
+                  <Link
+                    to={`/entries${query({ account_id: RECEIVABLE_ACCOUNT_ID })}`}
+                    className="rounded-lg border border-accent/30 bg-accent-soft/30 p-3 hover:bg-accent-soft/50"
+                  >
+                    <p className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-accent-text">
+                      <span>{t('dash.receivable')}</span>
+                      <span className="rounded-full bg-out-soft px-1.5 py-0.5 text-[10px] font-semibold text-out">
+                        {t('account.special_debit')}
+                      </span>
+                    </p>
+                    <Money
+                      paise={data.receivable.out_paise}
+                      className="text-lg font-semibold text-accent-text"
+                    />
+                    <p className="text-xs text-muted">
+                      {t('entries_count', { count: data.receivable.count })}
+                    </p>
+                  </Link>
+                </div>
 
-              {groups.debit.length > 0 && (
-                <div>
-                  <h3 className="mb-1 text-xs font-semibold tracking-wide text-out uppercase">
-                    {t('account.category_debit')}
-                  </h3>
+                {groups.regularDebit.length > 0 && (
                   <ul className="divide-y divide-line">
-                    {groups.debit.map((row) => (
+                    {groups.regularDebit.map((row) => (
                       <li key={row.id}>
                         <Link
                           to={`/entries${query({ account_id: row.id })}`}
@@ -145,8 +152,8 @@ export function DashboardPage() {
                       </li>
                     ))}
                   </ul>
-                </div>
-              )}
+                )}
+              </div>
 
               {groups.credit.length > 0 && (
                 <div>

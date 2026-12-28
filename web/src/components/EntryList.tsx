@@ -78,12 +78,12 @@ export function EntryList({
                         <span className="font-medium wrap-anywhere">{title}</span>
                         {isGeneral && (
                           <span className="rounded-full bg-out-soft px-2 py-0.5 text-xs font-medium text-out">
-                            {t('account.category_general_expense')}
+                            {t('account.special_debit')}
                           </span>
                         )}
                         {isReceivable && (
-                          <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent-text">
-                            {t('account.category_receivable')}
+                          <span className="rounded-full bg-out-soft px-2 py-0.5 text-xs font-medium text-out">
+                            {t('account.special_debit')}
                           </span>
                         )}
                       </span>

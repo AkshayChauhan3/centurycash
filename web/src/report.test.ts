@@ -1,9 +1,11 @@
-import type { Entry } from './api'
+import { type Entry, GENERAL_EXPENSE_ACCOUNT_ID, LEGACY_STANDALONE_ACCOUNT_ID } from './api'
 import {
   buildExcelRows,
   fetchAllEntries,
+  groupEntriesByAccount,
   paiseToRupees,
   reportFileName,
+  summarizeGroups,
   summarizeReport,
 } from './report'
 
@@ -137,4 +139,101 @@ test('fetchAllEntries follows cursor pages and reports truncation when capped', 
   )
   expect(capped.truncated).toBe(true)
   expect(capped.entries).toHaveLength(2)
+})
+
+test('groupEntriesByAccount groups transactions account-wise, filters dates, separates Debit/Credit, and matches totals', () => {
+  const entries: Entry[] = [
+    {
+      id: 'a1',
+      account_id: 'suspense',
+      user_id: 'u1',
+      type: 'out',
+      amount_paise: 50000,
+      date: '2026-12-10',
+      note: 'First suspense debit',
+      version: 1,
+    },
+    {
+      id: 'a2',
+      account_id: 'suspense',
+      user_id: 'u1',
+      type: 'in',
+      amount_paise: 30000,
+      date: '2026-12-11',
+      note: 'Suspense credit',
+      version: 1,
+    },
+    {
+      id: 'a3',
+      account_id: GENERAL_EXPENSE_ACCOUNT_ID,
+      user_id: 'u1',
+      type: 'out',
+      amount_paise: 20000,
+      date: '2026-12-12',
+      note: 'Delivery expense',
+      version: 1,
+    },
+    {
+      id: 'a4',
+      account_id: LEGACY_STANDALONE_ACCOUNT_ID,
+      user_id: 'u1',
+      type: 'out',
+      amount_paise: 15000,
+      date: '2026-12-12',
+      note: 'Legacy transport',
+      version: 1,
+    },
+    {
+      // Outside the selected date range — must be excluded.
+      id: 'a5',
+      account_id: 'empty-in-range',
+      user_id: 'u1',
+      type: 'out',
+      amount_paise: 99900,
+      date: '2026-11-30',
+      note: 'Old entry',
+      version: 1,
+    },
+  ]
+
+  const names: Record<string, string> = {
+    suspense: 'Suspense Account',
+    [GENERAL_EXPENSE_ACCOUNT_ID]: 'General Expense',
+    'empty-in-range': 'Empty Account',
+  }
+
+  const groups = groupEntriesByAccount(entries, {
+    range: { start: '2026-12-01', end: '2026-12-31' },
+    accountName: (id) => names[id] ?? id,
+  })
+
+  // Empty/out-of-range accounts must be omitted; legacy standalone merges into General Expense.
+  expect(groups.map((g) => g.accountName)).toEqual(['General Expense', 'Suspense Account'])
+
+  const general = groups[0]
+  expect(general.isSpecialDebit).toBe(true)
+  expect(general.hasBothSides).toBe(false)
+  expect(general.debitEntries.map((e) => e.note)).toEqual(['Delivery expense', 'Legacy transport'])
+  expect(general.debitTotalPaise).toBe(35000)
+  expect(general.creditTotalPaise).toBe(0)
+  expect(general.count).toBe(2)
+
+  const suspense = groups[1]
+  expect(suspense.isSpecialDebit).toBe(false)
+  expect(suspense.hasBothSides).toBe(true)
+  expect(suspense.entries.map((e) => e.note)).toEqual([
+    'First suspense debit',
+    'Suspense credit',
+  ])
+  expect(suspense.debitTotalPaise).toBe(50000)
+  expect(suspense.creditTotalPaise).toBe(30000)
+  expect(suspense.netDebitPaise).toBe(20000)
+  expect(suspense.count).toBe(2)
+
+  expect(summarizeGroups(groups)).toEqual({
+    debitPaise: 85000,
+    creditPaise: 30000,
+    netExpensePaise: 55000,
+    count: 4,
+  })
 })

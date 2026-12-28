@@ -30,8 +30,10 @@ import { type Key, useI18n } from '../i18n'
 import {
   exportReportExcel,
   fetchAllEntries,
+  groupEntriesByAccount,
   REPORT_PAGE_LIMIT,
   reportFileName,
+  summarizeGroups,
   summarizeReport,
 } from '../report'
 import { useMe } from '../session'
@@ -84,6 +86,7 @@ export function ExpenseReportPage() {
   const [exportError, setExportError] = useState<string | null>(null)
   const [truncated, setTruncated] = useState(false)
   const [printedAt, setPrintedAt] = useState<string | null>(null)
+  const [printEntries, setPrintEntries] = useState<Entry[] | null>(null)
 
   useEffect(() => {
     setOlder(null)
@@ -119,6 +122,12 @@ export function ExpenseReportPage() {
   const rows = [...(page.data?.entries ?? []), ...(older?.entries ?? [])]
   const last = older ?? page.data
   const summary = totals.data ? summarizeReport(totals.data) : null
+  const pdfGroups = groupEntriesByAccount(printEntries ?? rows, {
+    range,
+    accountName,
+  })
+  const pdfSummary = summarizeGroups(pdfGroups)
+  const isSingleDay = Boolean(range.start && range.end && range.start === range.end)
   const accountGroups = splitAccountsByCategory(accounts.data ?? [])
   const filteredAccounts =
     typeFilter === 'in' || typeFilter === 'out'
@@ -203,7 +212,8 @@ export function ExpenseReportPage() {
     setExporting('pdf')
     const previousTitle = document.title
     try {
-      await loadAllForOutput()
+      const allRows = await loadAllForOutput()
+      setPrintEntries(allRows)
       setPrintedAt(new Date().toISOString())
       // Give React a frame to paint any newly fetched rows and timestamp before printing.
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
@@ -213,6 +223,7 @@ export function ExpenseReportPage() {
       setExportError(t('report.export_failed'))
     } finally {
       document.title = previousTitle
+      setPrintEntries(null)
       setExporting(null)
     }
   }
@@ -319,42 +330,30 @@ export function ExpenseReportPage() {
               >
                 <option value="">{t('report.all_ledgers')}</option>
                 {filteredAccounts ? (
-                  <>
-                    {typeFilter === 'out' && (
-                      <>
-                        <option value={GENERAL_EXPENSE_ACCOUNT_ID}>
-                          {t('account.category_general_expense')}
-                        </option>
-                        <option value={RECEIVABLE_ACCOUNT_ID}>
-                          {t('account.category_receivable')}
-                        </option>
-                      </>
-                    )}
-                    {filteredAccounts.map((row) => (
-                      <option key={row.id} value={row.id}>
-                        {row.name}
-                      </option>
-                    ))}
-                  </>
+                  filteredAccounts.map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.id === GENERAL_EXPENSE_ACCOUNT_ID
+                        ? `${t('account.category_general_expense')} (${t('account.special_debit')})`
+                        : row.id === RECEIVABLE_ACCOUNT_ID
+                          ? `${t('account.category_receivable')} (${t('account.special_debit')})`
+                          : row.name}
+                    </option>
+                  ))
                 ) : (
                   <>
-                    <optgroup label="Daily Closing Accounts">
+                    <optgroup label={t('account.category_debit')}>
+                      {accountGroups.regularDebit.map((row) => (
+                        <option key={row.id} value={row.id}>
+                          {row.name}
+                        </option>
+                      ))}
                       <option value={GENERAL_EXPENSE_ACCOUNT_ID}>
-                        {t('account.category_general_expense')}
+                        {t('account.category_general_expense')} ({t('account.special_debit')})
                       </option>
                       <option value={RECEIVABLE_ACCOUNT_ID}>
-                        {t('account.category_receivable')}
+                        {t('account.category_receivable')} ({t('account.special_debit')})
                       </option>
                     </optgroup>
-                    {accountGroups.debit.length > 0 && (
-                      <optgroup label={t('account.category_debit')}>
-                        {accountGroups.debit.map((row) => (
-                          <option key={row.id} value={row.id}>
-                            {row.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
                     {accountGroups.credit.length > 0 && (
                       <optgroup label={t('account.category_credit')}>
                         {accountGroups.credit.map((row) => (
@@ -468,124 +467,258 @@ export function ExpenseReportPage() {
       ) : !rows.length ? (
         <Empty title={t('report.none')} hint={t('report.none_hint')} />
       ) : (
-        <section className="panel overflow-hidden print:rounded-none print:border-line">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[34rem] border-collapse text-start text-sm sm:text-base print:min-w-0 print:text-[11px] print:leading-tight">
-              <thead className="border-b border-line bg-sunken text-ink">
-                <tr>
-                  <th className="whitespace-nowrap px-4 py-3 text-start font-semibold print:px-2 print:py-1.5">
-                    {t('report.col_date')}
-                  </th>
-                  <th className="px-4 py-3 text-start font-semibold print:px-2 print:py-1.5">
-                    {t('report.col_ledger')}
-                  </th>
-                  <th className="whitespace-nowrap px-4 py-3 text-end font-semibold text-in print:px-2 print:py-1.5">
-                    {t('report.col_credit')}
-                  </th>
-                  <th className="whitespace-nowrap px-4 py-3 text-end font-semibold text-out print:px-2 print:py-1.5">
-                    {t('report.col_debit')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {rows.map((entry) => {
-                  const isDebit = entry.type === 'out'
-                  const until = accounts.data?.find((row) => row.id === entry.account_id)?.locked_through
-                  const locked = Boolean(until && entry.date <= until)
-                  return (
-                    <tr
-                      key={entry.id}
-                      onClick={() => setSelected(entry)}
-                      className="cursor-pointer transition-colors hover:bg-page print:cursor-auto"
-                    >
-                      <td className="whitespace-nowrap px-4 py-3 align-top text-muted print:px-2 print:py-1">
-                        {formatDay(entry.date, language)}
-                      </td>
-                      <td className="px-4 py-3 align-top print:px-2 print:py-1">
-                        <span className="flex flex-wrap items-center gap-2 print:gap-1">
-                          <Link
-                            to={
-                              entry.account_id === GENERAL_EXPENSE_ACCOUNT_ID ||
-                              entry.account_id === LEGACY_STANDALONE_ACCOUNT_ID
-                                ? '/general-expense'
-                                : entry.account_id === RECEIVABLE_ACCOUNT_ID
-                                  ? '/receivable-amount'
-                                  : `/entries?account_id=${encodeURIComponent(entry.account_id)}`
-                            }
-                            onClick={(event) => event.stopPropagation()}
-                            className="text-start font-medium wrap-anywhere underline-offset-2 hover:underline print:no-underline"
-                          >
-                            {entryLedgerLabel(entry)}
-                          </Link>
-                          {entry.account_id === GENERAL_EXPENSE_ACCOUNT_ID ||
-                          entry.account_id === LEGACY_STANDALONE_ACCOUNT_ID ? (
-                            <span className="rounded-full bg-out-soft px-2 py-0.5 text-xs font-medium text-out print:hidden">
-                              {t('account.category_general_expense')}
-                            </span>
-                          ) : entry.account_id === RECEIVABLE_ACCOUNT_ID ? (
-                            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent-text print:hidden">
-                              {t('account.category_receivable')}
-                            </span>
-                          ) : (
-                            (() => {
-                              const acct = accounts.data?.find((row) => row.id === entry.account_id)
-                              if (!acct) return null
-                              return (
-                                <span
-                                  className={`rounded-full px-2 py-0.5 text-xs font-semibold print:hidden ${
-                                    acct.category === 'in'
-                                      ? 'bg-in-soft text-in'
-                                      : 'bg-out-soft text-out'
-                                  }`}
-                                >
-                                  {t(acct.category === 'in' ? 'cash_in' : 'cash_out')}
-                                </span>
-                              )
-                            })()
-                          )}
-                        </span>
-                        {locked && (
-                          <span className="mt-0.5 flex items-center gap-1 text-xs text-muted print:hidden">
-                            <Lock size={12} aria-hidden />
-                            {t('entry.locked')}
+        <>
+          <section className="panel overflow-hidden print:hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[34rem] border-collapse text-start text-sm sm:text-base">
+                <thead className="border-b border-line bg-sunken text-ink">
+                  <tr>
+                    <th className="whitespace-nowrap px-4 py-3 text-start font-semibold">
+                      {t('report.col_date')}
+                    </th>
+                    <th className="px-4 py-3 text-start font-semibold">
+                      {t('report.col_ledger')}
+                    </th>
+                    <th className="whitespace-nowrap px-4 py-3 text-end font-semibold text-in">
+                      {t('report.col_credit')}
+                    </th>
+                    <th className="whitespace-nowrap px-4 py-3 text-end font-semibold text-out">
+                      {t('report.col_debit')}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {rows.map((entry) => {
+                    const isDebit = entry.type === 'out'
+                    const until = accounts.data?.find((row) => row.id === entry.account_id)?.locked_through
+                    const locked = Boolean(until && entry.date <= until)
+                    const description = entry.note?.trim() || entry.expense_name?.trim() || ''
+                    return (
+                      <tr
+                        key={entry.id}
+                        onClick={() => setSelected(entry)}
+                        className="cursor-pointer transition-colors hover:bg-page"
+                      >
+                        <td className="whitespace-nowrap px-4 py-3 align-top text-muted">
+                          {formatDay(entry.date, language)}
+                        </td>
+                        <td className="px-4 py-3 align-top">
+                          <span className="flex flex-wrap items-center gap-2">
+                            <Link
+                              to={
+                                entry.account_id === GENERAL_EXPENSE_ACCOUNT_ID ||
+                                entry.account_id === LEGACY_STANDALONE_ACCOUNT_ID
+                                  ? `/entries?account_id=${GENERAL_EXPENSE_ACCOUNT_ID}`
+                                  : entry.account_id === RECEIVABLE_ACCOUNT_ID
+                                    ? `/entries?account_id=${RECEIVABLE_ACCOUNT_ID}`
+                                    : `/entries?account_id=${encodeURIComponent(entry.account_id)}`
+                              }
+                              onClick={(event) => event.stopPropagation()}
+                              className="text-start font-medium wrap-anywhere underline-offset-2 hover:underline"
+                            >
+                              {entryLedgerLabel(entry)}
+                            </Link>
+                            {entry.account_id === GENERAL_EXPENSE_ACCOUNT_ID ||
+                            entry.account_id === LEGACY_STANDALONE_ACCOUNT_ID ||
+                            entry.account_id === RECEIVABLE_ACCOUNT_ID ? (
+                              <span className="rounded-full bg-out-soft px-2 py-0.5 text-xs font-semibold text-out">
+                                {t('account.special_debit')}
+                              </span>
+                            ) : (
+                              (() => {
+                                const acct = accounts.data?.find((row) => row.id === entry.account_id)
+                                if (!acct) return null
+                                return (
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                                      acct.category === 'in'
+                                        ? 'bg-in-soft text-in'
+                                        : 'bg-out-soft text-out'
+                                    }`}
+                                  >
+                                    {t(acct.category === 'in' ? 'cash_in' : 'cash_out')}
+                                  </span>
+                                )
+                              })()
+                            )}
                           </span>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-end align-top print:px-2 print:py-1">
-                        {!isDebit ? (
-                          <Money paise={entry.amount_paise} className="font-semibold text-in" />
-                        ) : (
-                          <span className="text-muted">—</span>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-end align-top print:px-2 print:py-1">
-                        {isDebit ? (
-                          <Money paise={entry.amount_paise} className="font-semibold text-out" />
-                        ) : (
-                          <span className="text-muted">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-              <tfoot className="border-t-2 border-control/40 bg-sunken font-semibold">
-                <tr>
-                  <td className="px-4 py-3 print:px-2 print:py-1.5">{t('report.total')}</td>
-                  <td className="px-4 py-3 text-sm font-normal text-muted print:px-2 print:py-1.5 print:text-[11px]">
-                    {t('entries_count', { count: summary.count })}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-end print:px-2 print:py-1.5">
-                    <Money paise={summary.creditPaise} className="font-semibold text-in" />
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-end print:px-2 print:py-1.5">
-                    <Money paise={summary.debitPaise} className="font-semibold text-out" />
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
+                          {description && (
+                            <span className="mt-0.5 block text-xs wrap-anywhere text-muted">
+                              {description}
+                            </span>
+                          )}
+                          {locked && (
+                            <span className="mt-0.5 flex items-center gap-1 text-xs text-muted">
+                              <Lock size={12} aria-hidden />
+                              {t('entry.locked')}
+                            </span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-end align-top">
+                          {!isDebit ? (
+                            <Money paise={entry.amount_paise} className="font-semibold text-in" />
+                          ) : (
+                            <span className="text-muted">—</span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-end align-top">
+                          {isDebit ? (
+                            <Money paise={entry.amount_paise} className="font-semibold text-out" />
+                          ) : (
+                            <span className="text-muted">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+                <tfoot className="border-t-2 border-control/40 bg-sunken font-semibold">
+                  <tr>
+                    <td className="px-4 py-3">{t('report.total')}</td>
+                    <td className="px-4 py-3 text-sm font-normal text-muted">
+                      {t('entries_count', { count: summary.count })}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-end">
+                      <Money paise={summary.creditPaise} className="font-semibold text-in" />
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-end">
+                      <Money paise={summary.debitPaise} className="font-semibold text-out" />
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </section>
+
+          {/* Print-only account-wise grouped PDF layout (side-by-side Credit & Debit columns) */}
+          <div className="hidden print:block">
+            <div className="flex flex-col gap-4">
+              {pdfGroups.map((group) => (
+                <section
+                  key={group.accountId}
+                  className="pdf-account-section overflow-hidden rounded-md border border-line"
+                >
+                  <header className="pdf-account-heading flex items-center justify-between gap-3 border-b border-control/30 bg-sunken px-3 py-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-[12px] font-bold tracking-wide text-ink uppercase">
+                        {group.accountName}
+                      </h2>
+                      {group.isSpecialDebit && (
+                        <span className="rounded bg-out-soft px-1.5 py-0.5 text-[9px] font-semibold text-out uppercase">
+                          {t('account.special_debit')}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] font-medium text-muted">
+                      {t('entries_count', { count: group.count })}
+                    </span>
+                  </header>
+
+                  <table className="w-full table-fixed border-collapse text-[11px] leading-snug">
+                    <thead className="border-b border-line bg-page text-ink">
+                      <tr>
+                        <th className="px-3 py-1.5 text-start font-semibold">
+                          {t('report.col_description')}
+                        </th>
+                        <th className="w-28 whitespace-nowrap px-3 py-1.5 text-end font-semibold text-in">
+                          {t('report.col_credit')}
+                        </th>
+                        <th className="w-28 whitespace-nowrap px-3 py-1.5 text-end font-semibold text-out">
+                          {t('report.col_debit')}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {group.entries.map((entry) => {
+                        const isCredit = entry.type === 'in'
+                        const desc =
+                          entry.note?.trim() ||
+                          entry.expense_name?.trim() ||
+                          t('report.no_description')
+                        return (
+                          <tr key={entry.id}>
+                            <td className="px-3 py-1 align-top">
+                              <span className="wrap-anywhere text-ink">{desc}</span>
+                              {!isSingleDay && (
+                                <span className="ms-2 whitespace-nowrap text-[9.5px] text-muted">
+                                  {formatDay(entry.date, language)}
+                                </span>
+                              )}
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-1 text-end align-top">
+                              {isCredit ? (
+                                <Money paise={entry.amount_paise} className="font-medium text-in" />
+                              ) : (
+                                <span className="text-muted">-</span>
+                              )}
+                            </td>
+                            <td className="whitespace-nowrap px-3 py-1 text-end align-top">
+                              {!isCredit ? (
+                                <Money paise={entry.amount_paise} className="font-medium text-out" />
+                              ) : (
+                                <span className="text-muted">-</span>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                    <tfoot className="pdf-account-footer border-t border-control/40 bg-sunken/70 font-semibold">
+                      <tr>
+                        <td className="px-3 py-1.5 text-ink">{t('report.total')}</td>
+                        <td className="whitespace-nowrap px-3 py-1.5 text-end text-in">
+                          <Money paise={group.creditTotalPaise} />
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-1.5 text-end text-out">
+                          <Money paise={group.debitTotalPaise} />
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+
+                  {group.hasBothSides && (
+                    <footer className="pdf-account-footer flex items-center justify-between gap-3 border-t border-line bg-sunken px-3 py-1 text-[10px] font-semibold text-ink">
+                      <span>{t('report.account_total')}</span>
+                      <span className={group.netDebitPaise >= 0 ? 'text-out' : 'text-in'}>
+                        {group.netDebitPaise >= 0
+                          ? t('report.net_debit')
+                          : t('report.net_credit')}
+                        : <Money paise={Math.abs(group.netDebitPaise)} />
+                      </span>
+                    </footer>
+                  )}
+                </section>
+              ))}
+
+              {pdfGroups.length > 0 && (
+                <section className="pdf-account-footer rounded-md border border-control/40 bg-sunken px-3 py-2">
+                  <div className="mb-1 flex items-center justify-between border-b border-line pb-1">
+                    <h2 className="text-[11px] font-bold tracking-wide text-ink uppercase">
+                      {t('report.grand_summary')}
+                    </h2>
+                    <span className="text-[10px] text-muted">
+                      {t('entries_count', { count: pdfSummary.count })}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3 text-[11px]">
+                    <div>
+                      <p className="text-[9.5px] text-muted">{t('report.total_credit')}</p>
+                      <Money paise={pdfSummary.creditPaise} className="font-bold text-in" />
+                    </div>
+                    <div>
+                      <p className="text-[9.5px] text-muted">{t('report.total_debit')}</p>
+                      <Money paise={pdfSummary.debitPaise} className="font-bold text-out" />
+                    </div>
+                    <div className="text-end">
+                      <p className="text-[9.5px] text-muted">{t('report.net_expense')}</p>
+                      <Money paise={pdfSummary.netExpensePaise} className="font-bold text-ink" />
+                    </div>
+                  </div>
+                </section>
+              )}
+            </div>
           </div>
-        </section>
+        </>
       )}
 
       {summary && rows.length > 0 && (

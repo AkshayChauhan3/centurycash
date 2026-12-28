@@ -1,13 +1,10 @@
 import {
   CalendarCheck2,
   ChartColumn,
-  ClipboardList,
   FileSpreadsheet,
   House,
   LogOut,
   NotebookText,
-  Receipt,
-  Scale,
   Settings,
   Users,
   Wallet,
@@ -19,14 +16,12 @@ import { ToastProvider, Waiting } from './components/ui'
 import { I18nProvider, type Key, useI18n } from './i18n'
 import { AccountsPage } from './pages/Accounts'
 import { DailyClosingPage } from './pages/DailyClosing'
-import { DailyHisabPage } from './pages/DailyHisab'
 import { DashboardPage } from './pages/Dashboard'
 import { EntriesPage } from './pages/Entries'
 import { ExpenseReportPage } from './pages/ExpenseReport'
 import { HomePage } from './pages/Home'
 import { LoginPage } from './pages/Login'
 import { SettingsPage } from './pages/Settings'
-import { GeneralExpensePage, ReceivableAmountPage } from './pages/SpecialAccount'
 import { UsersPage } from './pages/Users'
 import { SessionProvider, useMe, useSession } from './session'
 
@@ -35,19 +30,14 @@ type Item = [path: string, label: Key, icon: typeof House]
 const adminItems: Item[] = [
   ['/', 'nav.dashboard', ChartColumn],
   ['/closing', 'nav.closing', CalendarCheck2],
-  ['/general-expense', 'nav.general_expense', Receipt],
-  ['/receivable-amount', 'nav.receivable', Scale],
   ['/entries', 'nav.entries', NotebookText],
   ['/reports', 'nav.report', FileSpreadsheet],
-  ['/hisab', 'nav.hisab', ClipboardList],
   ['/accounts', 'nav.accounts', Wallet],
   ['/users', 'nav.users', Users],
   ['/settings', 'nav.settings', Settings],
 ]
 const userItems: Item[] = [
   ['/', 'nav.home', House],
-  ['/general-expense', 'nav.general_expense', Receipt],
-  ['/receivable-amount', 'nav.receivable', Scale],
   ['/entries', 'nav.my_entries', NotebookText],
   ['/reports', 'nav.report', FileSpreadsheet],
   ['/settings', 'nav.settings', Settings],
@@ -159,9 +149,6 @@ function Pages() {
       <Route element={<Layout />}>
         <Route index element={admin ? <DashboardPage /> : <HomePage />} />
         {admin && <Route path="closing" element={<DailyClosingPage />} />}
-        <Route path="general-expense" element={<GeneralExpensePage />} />
-        <Route path="receivable-amount" element={<ReceivableAmountPage />} />
-        {admin && <Route path="hisab" element={<DailyHisabPage />} />}
         <Route path="entries" element={<EntriesPage />} />
         <Route path="reports" element={<ExpenseReportPage />} />
         {admin && <Route path="accounts" element={<AccountsPage />} />}

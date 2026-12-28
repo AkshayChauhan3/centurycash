@@ -6,7 +6,7 @@ export const GENERAL_EXPENSE_ACCOUNT_ID = 'general-expense'
 export const RECEIVABLE_ACCOUNT_ID = 'receivable-amount'
 export const LEGACY_STANDALONE_ACCOUNT_ID = 'standalone'
 
-export type AccountCategory = 'in' | 'out' | 'general_expense' | 'receivable'
+export type AccountCategory = 'in' | 'out'
 
 export type Me = {
   id: string

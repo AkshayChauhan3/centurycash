@@ -1,4 +1,9 @@
-import { accountMatchesFilterType, filterAccountsByType, splitAccountsByCategory } from './accounts'
+import {
+  accountMatchesFilterType,
+  filterAccountsByType,
+  isSpecialDebitAccount,
+  splitAccountsByCategory,
+} from './accounts'
 import { type Account, GENERAL_EXPENSE_ACCOUNT_ID, RECEIVABLE_ACCOUNT_ID } from './api'
 
 const sample: Account[] = [
@@ -9,7 +14,7 @@ const sample: Account[] = [
   {
     id: GENERAL_EXPENSE_ACCOUNT_ID,
     name: 'General Expense',
-    category: 'general_expense',
+    category: 'out',
     active: true,
     locked_through: null,
     system: true,
@@ -17,27 +22,49 @@ const sample: Account[] = [
   {
     id: RECEIVABLE_ACCOUNT_ID,
     name: 'Receivable Amount',
-    category: 'receivable',
+    category: 'out',
     active: true,
     locked_through: null,
     system: true,
   },
 ]
 
-test('filterAccountsByType returns only ordinary Debit or Credit accounts', () => {
-  expect(filterAccountsByType(sample, 'in').map((a) => a.id)).toEqual(['c1', 'c2'])
-  expect(filterAccountsByType(sample, 'out').map((a) => a.id)).toEqual(['d1', 'd2'])
+test('isSpecialDebitAccount identifies General Expense and Receivable Amount only', () => {
+  expect(isSpecialDebitAccount(sample[4])).toBe(true)
+  expect(isSpecialDebitAccount(sample[5])).toBe(true)
+  expect(isSpecialDebitAccount(GENERAL_EXPENSE_ACCOUNT_ID)).toBe(true)
+  expect(isSpecialDebitAccount(RECEIVABLE_ACCOUNT_ID)).toBe(true)
+  expect(isSpecialDebitAccount(sample[0])).toBe(false)
+  expect(isSpecialDebitAccount(sample[1])).toBe(false)
 })
 
-test('splitAccountsByCategory separates all 4 account categories cleanly', () => {
+test('filterAccountsByType includes Special Debit Accounts under Debit only', () => {
+  expect(filterAccountsByType(sample, 'in').map((a) => a.id)).toEqual(['c1', 'c2'])
+  expect(filterAccountsByType(sample, 'out').map((a) => a.id)).toEqual([
+    'd1',
+    'd2',
+    GENERAL_EXPENSE_ACCOUNT_ID,
+    RECEIVABLE_ACCOUNT_ID,
+  ])
+})
+
+test('splitAccountsByCategory keeps Special Debit Accounts inside the Debit structure', () => {
   const groups = splitAccountsByCategory(sample)
   expect(groups.credit.map((a) => a.name)).toEqual(['Cash Sales', 'Bank Receipt'])
-  expect(groups.debit.map((a) => a.name)).toEqual(['Fuel Expenses', 'Office Rent'])
-  expect(groups.generalExpense.map((a) => a.id)).toEqual([GENERAL_EXPENSE_ACCOUNT_ID])
-  expect(groups.receivable.map((a) => a.id)).toEqual([RECEIVABLE_ACCOUNT_ID])
+  expect(groups.regularDebit.map((a) => a.name)).toEqual(['Fuel Expenses', 'Office Rent'])
+  expect(groups.specialDebit.map((a) => a.id)).toEqual([
+    GENERAL_EXPENSE_ACCOUNT_ID,
+    RECEIVABLE_ACCOUNT_ID,
+  ])
+  expect(groups.debit.map((a) => a.id)).toEqual([
+    'd1',
+    'd2',
+    GENERAL_EXPENSE_ACCOUNT_ID,
+    RECEIVABLE_ACCOUNT_ID,
+  ])
 })
 
-test('accountMatchesFilterType keeps all 4 categories consistent with entry type filter', () => {
+test('accountMatchesFilterType keeps Credit, Debit, and Special Debit Accounts consistent', () => {
   expect(accountMatchesFilterType(sample, 'd1', 'out')).toBe(true)
   expect(accountMatchesFilterType(sample, 'd1', 'in')).toBe(false)
   expect(accountMatchesFilterType(sample, 'c1', 'in')).toBe(true)

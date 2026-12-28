@@ -1,4 +1,4 @@
-import { CircleAlert, X } from 'lucide-react'
+import { CheckCircle2, CircleAlert, X } from 'lucide-react'
 import {
   createContext,
   type ComponentProps,
@@ -188,25 +188,78 @@ export function Balance({ paise, className = '' }: { paise: number; className?: 
 
 const ToastContext = createContext<(key: Key) => void>(() => {})
 
-/** One line that confirms what just happened. Problems are shown where they occur instead. */
+const TOAST_MS = 3000
+
+/**
+ * One clean, non-intrusive toast in the bottom-right corner that auto-dismisses after 3 seconds.
+ * Uses popover="manual" so it renders in the top layer even above an open modal <dialog>.
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n()
   const [message, setMessage] = useState<Key | null>(null)
+  const [tick, setTick] = useState(0)
   const timer = useRef(0)
-  const show = useCallback((key: Key) => {
-    clearTimeout(timer.current)
-    setMessage(key)
-    timer.current = window.setTimeout(() => setMessage(null), 4000)
+  const popoverRef = useRef<HTMLDivElement>(null)
+
+  const hidePopover = useCallback(() => {
+    const el = popoverRef.current as (HTMLDivElement & { hidePopover?: () => void }) | null
+    if (!el || typeof el.hidePopover !== 'function') return
+    try {
+      el.hidePopover()
+    } catch {
+      // Ignore if not open or unsupported.
+    }
   }, [])
+
+  const show = useCallback(
+    (key: Key) => {
+      clearTimeout(timer.current)
+      setMessage(key)
+      setTick((prev) => prev + 1)
+      timer.current = window.setTimeout(() => {
+        setMessage(null)
+        hidePopover()
+      }, TOAST_MS)
+    },
+    [hidePopover],
+  )
+
+  useEffect(() => {
+    const el = popoverRef.current as (HTMLDivElement & { showPopover?: () => void }) | null
+    if (!message) return
+    if (el && typeof el.showPopover === 'function') {
+      try {
+        // Re-promote popover to the top of the top layer so it stays above any open <dialog>.
+        if (el.matches(':popover-open')) el.hidePopover?.()
+        el.showPopover()
+      } catch {
+        // Fallback to normal fixed positioning.
+      }
+    }
+  }, [message, tick])
+
+  useEffect(() => {
+    return () => {
+      clearTimeout(timer.current)
+      hidePopover()
+    }
+  }, [hidePopover])
+
   return (
     <ToastContext.Provider value={show}>
       {children}
       <div
+        ref={popoverRef}
+        popover="manual"
         role="status"
-        className="pointer-events-none fixed inset-x-4 bottom-24 z-20 flex justify-center md:inset-x-8 md:bottom-6 md:justify-end"
+        aria-live="polite"
+        className="pointer-events-none fixed right-4 bottom-20 left-auto top-auto z-50 m-0 flex justify-end overflow-visible border-0 bg-transparent p-0 md:right-6 md:bottom-6 print:hidden"
       >
         {message && (
-          <p className="rounded-lg border border-line bg-surface px-4 py-3 font-medium shadow-lg shadow-ink/10">{t(message)}</p>
+          <p className="flex items-center gap-2 rounded-xl border border-in/30 bg-surface px-4 py-3 text-sm font-semibold text-ink shadow-lg shadow-ink/15">
+            <CheckCircle2 size={18} className="shrink-0 text-in" aria-hidden />
+            <span>{t(message)}</span>
+          </p>
         )}
       </div>
     </ToastContext.Provider>

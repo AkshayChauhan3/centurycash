@@ -171,6 +171,16 @@
   }
   table tr {
     break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .pdf-account-heading,
+  .pdf-account-subheading {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .pdf-account-footer {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
   [role='status'] {
     display: none;
