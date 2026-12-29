@@ -7,6 +7,7 @@ import {
   Pencil,
   Plus,
   Scale,
+  Trash2,
 } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router'
@@ -44,17 +45,20 @@ import {
   today,
 } from '../format'
 import { type Key, useI18n } from '../i18n'
+import { useMe } from '../session'
 import { useData } from '../useData'
 
 type Open =
   | { kind: 'edit'; account: Account | null; defaultCategory?: EntryType }
   | { kind: 'lock'; account: Account }
+  | { kind: 'delete'; account: Account }
   | { kind: 'entry'; type: EntryType; accountId: string; lockedAccount?: boolean }
 
 type CategoryTab = 'all' | 'in' | 'out'
 
 export function AccountsPage() {
   const { t, language } = useI18n()
+  const isAdmin = useMe().role === 'admin'
   const { data, error, reload } = useData<Account[]>('/accounts')
   const [open, setOpen] = useState<Open | null>(null)
   const [tab, setTab] = useState<CategoryTab>('all')
@@ -322,6 +326,16 @@ export function AccountsPage() {
                     <Pencil size={18} aria-hidden />
                     {t('edit')}
                   </button>
+                  {isAdmin && !row.system && !row.locked_through && (
+                    <button
+                      type="button"
+                      className="btn btn-quiet grow text-out"
+                      onClick={() => setOpen({ kind: 'delete', account: row })}
+                    >
+                      <Trash2 size={18} aria-hidden />
+                      {t('account.delete')}
+                    </button>
+                  )}
                 </div>
               </li>
             )
@@ -353,6 +367,13 @@ export function AccountsPage() {
       )}
       {open?.kind === 'lock' && (
         <LockSheet account={open.account} onClose={() => setOpen(null)} onLocked={reload} />
+      )}
+      {open?.kind === 'delete' && (
+        <DeleteAccountSheet
+          account={open.account}
+          onClose={() => setOpen(null)}
+          onDeleted={reload}
+        />
       )}
       {open?.kind === 'entry' && data && (
         <EntrySheet
@@ -592,6 +613,69 @@ function AccountSheet({
             </div>
           )}
         </form>
+      )}
+    </Sheet>
+  )
+}
+
+function DeleteAccountSheet({
+  account,
+  onClose,
+  onDeleted,
+}: {
+  account: Account
+  onClose: () => void
+  onDeleted: () => void
+}) {
+  const { t, explain } = useI18n()
+  const toast = useToast()
+  const [error, setError] = useState<unknown>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function remove(close: () => void) {
+    setBusy(true)
+    setError(null)
+    try {
+      await api.delete(`/accounts/${account.id}`)
+      toast('account.deleted')
+      onDeleted()
+      close()
+    } catch (problem) {
+      setError(problem)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet title={t('account.delete')} onClose={onClose}>
+      {(close) => (
+        <div className="flex flex-col gap-4">
+          <div className="rounded-lg bg-sunken p-3">
+            <p className="font-semibold wrap-anywhere">{account.name}</p>
+            <p className="mt-1 text-sm text-muted">{t('account.delete_ask')}</p>
+          </div>
+          {error !== null && <Problem>{explain(error)}</Problem>}
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              className="btn btn-out grow"
+              disabled={busy}
+              onClick={() => void remove(close)}
+            >
+              <Trash2 size={18} aria-hidden />
+              {t('entry.delete_yes')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-quiet grow"
+              disabled={busy}
+              onClick={close}
+            >
+              {t('cancel')}
+            </button>
+          </div>
+        </div>
       )}
     </Sheet>
   )
