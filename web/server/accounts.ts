@@ -3,6 +3,7 @@
 import { Hono } from 'hono'
 import type { Transaction } from 'firebase-admin/firestore'
 import { z } from 'zod'
+import { isNameTakenInCategory } from '../src/accounts.ts'
 import { adminOnly, canSeeBalance, canUse, type Env, isAdmin, loggedIn, type User } from './auth.ts'
 import { ApiError, notFound } from './errors.ts'
 import { body, day, entryType, name, openingBalance, present, today } from './fields.ts'
@@ -151,12 +152,25 @@ export async function listAccounts(user: User) {
   return (await Promise.all(rows)).sort(byName)
 }
 
-async function refuseTakenName(wanted: string, ownId?: string) {
+async function refuseTakenName(
+  wanted: string,
+  category: AccountCategory,
+  ownId?: string,
+) {
   const { docs } = await db().collection('accounts').get()
-  const taken = docs.some(
-    (doc) => doc.id !== ownId && doc.get('name').toLowerCase() === wanted.toLowerCase(),
+  const existing = await Promise.all(
+    docs.map(async (doc) => {
+      const data = doc.data() as AccountData
+      return {
+        id: doc.id,
+        name: data.name,
+        category: await resolveCategory(doc.id, data),
+      }
+    }),
   )
-  if (taken) throw new ApiError(409, 'ACCOUNT_NAME_TAKEN')
+  if (isNameTakenInCategory(existing, wanted, category, ownId)) {
+    throw new ApiError(409, 'ACCOUNT_NAME_TAKEN')
+  }
 }
 
 /** The numbers the admin settles. Refuses a date that cannot be locked. */
@@ -213,7 +227,7 @@ export const accounts = new Hono<Env>()
   .post('/', async (c) => {
     await ensureSystemAccounts()
     const account = await body(c, NewAccount)
-    await refuseTakenName(account.name)
+    await refuseTakenName(account.name, account.category)
     const doc = await db()
       .collection('accounts')
       .add({ ...account, active: true, locked_through: null })
@@ -227,7 +241,13 @@ export const accounts = new Hono<Env>()
       delete changes.active
       delete changes.name
     }
-    if (changes.name) await refuseTakenName(changes.name, id)
+    if (changes.name || changes.category) {
+      const current = await readAccount(id)
+      if (!current) throw notFound()
+      const nextName = changes.name ?? current.name
+      const nextCategory = changes.category ?? (await resolveCategory(id, current))
+      await refuseTakenName(nextName, nextCategory, id)
+    }
 
     await inTransaction(async (transaction) => {
       const account = await readAccount(id, transaction)

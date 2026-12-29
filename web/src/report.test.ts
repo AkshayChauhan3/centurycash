@@ -237,3 +237,73 @@ test('groupEntriesByAccount groups transactions account-wise, filters dates, sep
     count: 4,
   })
 })
+
+test('groupEntriesByAccount keeps same-name Credit and Debit accounts strictly separated', () => {
+  const entries: Entry[] = [
+    {
+      id: 'd-1',
+      account_id: 'suspense-debit',
+      user_id: 'u1',
+      type: 'out',
+      amount_paise: 40000,
+      date: '2026-12-10',
+      note: 'Debit entry',
+      version: 1,
+    },
+    {
+      id: 'c-1',
+      account_id: 'suspense-credit',
+      user_id: 'u1',
+      type: 'in',
+      amount_paise: 70000,
+      date: '2026-12-10',
+      note: 'Credit entry',
+      version: 1,
+    },
+    {
+      id: 'c-2',
+      account_id: 'suspense-credit',
+      user_id: 'u1',
+      type: 'in',
+      amount_paise: 10000,
+      date: '2026-12-11',
+      note: 'Second credit entry',
+      version: 1,
+    },
+  ]
+
+  const categories: Record<string, 'in' | 'out'> = {
+    'suspense-credit': 'in',
+    'suspense-debit': 'out',
+  }
+
+  const groups = groupEntriesByAccount(entries, {
+    range: { start: '2026-12-01', end: '2026-12-31' },
+    accountName: () => 'Suspense',
+    accountCategory: (id) => categories[id],
+  })
+
+  expect(groups).toHaveLength(2)
+  // Credit account sorted before Debit account when names match.
+  expect(groups[0]).toMatchObject({
+    accountId: 'suspense-credit',
+    accountName: 'Suspense',
+    accountCategory: 'in',
+    creditTotalPaise: 80000,
+    debitTotalPaise: 0,
+    count: 2,
+  })
+  expect(groups[0].creditEntries).toHaveLength(2)
+  expect(groups[0].debitEntries).toHaveLength(0)
+
+  expect(groups[1]).toMatchObject({
+    accountId: 'suspense-debit',
+    accountName: 'Suspense',
+    accountCategory: 'out',
+    creditTotalPaise: 0,
+    debitTotalPaise: 40000,
+    count: 1,
+  })
+  expect(groups[1].creditEntries).toHaveLength(0)
+  expect(groups[1].debitEntries).toHaveLength(1)
+})

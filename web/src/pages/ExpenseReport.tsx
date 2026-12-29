@@ -119,14 +119,29 @@ export function ExpenseReportPage() {
         : `${formatDay(range.start, language)} – ${formatDay(range.end, language)}`
       : t(`period.${period}` as Key)
 
+  const accountCategory = (id: string): 'in' | 'out' | undefined =>
+    id === GENERAL_EXPENSE_ACCOUNT_ID ||
+    id === LEGACY_STANDALONE_ACCOUNT_ID ||
+    id === RECEIVABLE_ACCOUNT_ID
+      ? 'out'
+      : accounts.data?.find((row) => row.id === id)?.category
+
   const rows = [...(page.data?.entries ?? []), ...(older?.entries ?? [])]
   const last = older ?? page.data
   const summary = totals.data ? summarizeReport(totals.data) : null
   const pdfGroups = groupEntriesByAccount(printEntries ?? rows, {
     range,
     accountName,
+    accountCategory,
   })
   const pdfSummary = summarizeGroups(pdfGroups)
+  const pdfCreditCount = pdfGroups.reduce((sum, group) => sum + group.creditEntries.length, 0)
+  const pdfDebitCount = pdfGroups.reduce((sum, group) => sum + group.debitEntries.length, 0)
+  const nameCounts = new Map<string, number>()
+  for (const group of pdfGroups) {
+    const key = group.accountName.trim().toLowerCase()
+    nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1)
+  }
   const isSingleDay = Boolean(range.start && range.end && range.start === range.end)
   const accountGroups = splitAccountsByCategory(accounts.data ?? [])
   const filteredAccounts =
@@ -590,41 +605,50 @@ export function ExpenseReportPage() {
             </div>
           </section>
 
-          {/* Print-only account-wise grouped PDF layout (side-by-side Credit & Debit columns) */}
+          {/* Print-only account-wise grouped PDF layout (side-by-side Credit & Debit columns with entry counts) */}
           <div className="hidden print:block">
             <div className="flex flex-col gap-4">
-              {pdfGroups.map((group) => (
+              {pdfGroups.map((group) => {
+                const showCategoryBadge =
+                  !group.isSpecialDebit &&
+                  Boolean(group.accountCategory) &&
+                  (nameCounts.get(group.accountName.trim().toLowerCase()) ?? 0) > 1
+                return (
                 <section
                   key={group.accountId}
                   className="pdf-account-section overflow-hidden rounded-md border border-line"
                 >
-                  <header className="pdf-account-heading flex items-center justify-between gap-3 border-b border-control/30 bg-sunken px-3 py-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-[12px] font-bold tracking-wide text-ink uppercase">
-                        {group.accountName}
-                      </h2>
-                      {group.isSpecialDebit && (
-                        <span className="rounded bg-out-soft px-1.5 py-0.5 text-[9px] font-semibold text-out uppercase">
-                          {t('account.special_debit')}
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[10px] font-medium text-muted">
-                      {t('entries_count', { count: group.count })}
-                    </span>
-                  </header>
-
                   <table className="w-full table-fixed border-collapse text-[11px] leading-snug">
-                    <thead className="border-b border-line bg-page text-ink">
+                    <thead className="pdf-account-heading border-b border-control/30 bg-sunken">
                       <tr>
-                        <th className="px-3 py-1.5 text-start font-semibold">
-                          {t('report.col_description')}
+                        <th className="px-3 py-1.5 text-start">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="text-[12px] font-bold tracking-wide text-ink uppercase">
+                              {group.accountName}
+                            </h2>
+                            {group.isSpecialDebit && (
+                              <span className="rounded bg-out-soft px-1.5 py-0.5 text-[9px] font-semibold text-out uppercase">
+                                {t('account.special_debit')}
+                              </span>
+                            )}
+                            {showCategoryBadge && (
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase ${
+                                  group.accountCategory === 'in'
+                                    ? 'bg-in-soft text-in'
+                                    : 'bg-out-soft text-out'
+                                }`}
+                              >
+                                {t(group.accountCategory === 'in' ? 'cash_in' : 'cash_out')}
+                              </span>
+                            )}
+                          </div>
                         </th>
-                        <th className="w-28 whitespace-nowrap px-3 py-1.5 text-end font-semibold text-in">
-                          {t('report.col_credit')}
+                        <th className="w-32 whitespace-nowrap px-3 py-1.5 text-end font-semibold text-in">
+                          {t('report.col_credit')} ({group.creditEntries.length})
                         </th>
-                        <th className="w-28 whitespace-nowrap px-3 py-1.5 text-end font-semibold text-out">
-                          {t('report.col_debit')}
+                        <th className="w-32 whitespace-nowrap px-3 py-1.5 text-end font-semibold text-out">
+                          {t('report.col_debit')} ({group.debitEntries.length})
                         </th>
                       </tr>
                     </thead>
@@ -688,7 +712,8 @@ export function ExpenseReportPage() {
                     </footer>
                   )}
                 </section>
-              ))}
+                )
+              })}
 
               {pdfGroups.length > 0 && (
                 <section className="pdf-account-footer rounded-md border border-control/40 bg-sunken px-3 py-2">
@@ -702,11 +727,15 @@ export function ExpenseReportPage() {
                   </div>
                   <div className="grid grid-cols-3 gap-3 text-[11px]">
                     <div>
-                      <p className="text-[9.5px] text-muted">{t('report.total_credit')}</p>
+                      <p className="text-[9.5px] text-muted">
+                        {t('report.total_credit')} ({pdfCreditCount})
+                      </p>
                       <Money paise={pdfSummary.creditPaise} className="font-bold text-in" />
                     </div>
                     <div>
-                      <p className="text-[9.5px] text-muted">{t('report.total_debit')}</p>
+                      <p className="text-[9.5px] text-muted">
+                        {t('report.total_debit')} ({pdfDebitCount})
+                      </p>
                       <Money paise={pdfSummary.debitPaise} className="font-bold text-out" />
                     </div>
                     <div className="text-end">

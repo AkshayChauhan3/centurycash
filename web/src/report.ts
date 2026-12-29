@@ -35,6 +35,7 @@ export function summarizeReport(totals: Totals): ReportSummary {
 export type AccountReportGroup = {
   accountId: string
   accountName: string
+  accountCategory?: 'in' | 'out'
   isSpecialDebit: boolean
   /** All entries in this account within the selected date range, sorted chronologically. */
   entries: Entry[]
@@ -69,6 +70,7 @@ export function groupEntriesByAccount(
   options: {
     range?: Range
     accountName: (id: string) => string
+    accountCategory?: (id: string) => 'in' | 'out' | undefined
   },
 ): AccountReportGroup[] {
   const inRange = options.range ? filterEntriesByRange(entries, options.range) : entries
@@ -105,6 +107,10 @@ export function groupEntriesByAccount(
     groups.push({
       accountId,
       accountName: options.accountName(accountId),
+      accountCategory:
+        accountId === GENERAL_EXPENSE_ACCOUNT_ID || accountId === RECEIVABLE_ACCOUNT_ID
+          ? 'out'
+          : options.accountCategory?.(accountId),
       isSpecialDebit:
         accountId === GENERAL_EXPENSE_ACCOUNT_ID || accountId === RECEIVABLE_ACCOUNT_ID,
       entries: entriesInAccount,
@@ -118,9 +124,16 @@ export function groupEntriesByAccount(
     })
   }
 
-  return groups.sort((a, b) =>
-    a.accountName.localeCompare(b.accountName, undefined, { sensitivity: 'base' }),
-  )
+  return groups.sort((a, b) => {
+    const byName = a.accountName.localeCompare(b.accountName, undefined, {
+      sensitivity: 'base',
+    })
+    if (byName !== 0) return byName
+    if (a.accountCategory !== b.accountCategory) {
+      return a.accountCategory === 'in' ? -1 : 1
+    }
+    return a.accountId.localeCompare(b.accountId)
+  })
 }
 
 /** Exact grand totals computed from account-wise report groups. */

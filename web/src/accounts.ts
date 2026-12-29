@@ -6,7 +6,7 @@ import {
   GENERAL_EXPENSE_ACCOUNT_ID,
   LEGACY_STANDALONE_ACCOUNT_ID,
   RECEIVABLE_ACCOUNT_ID,
-} from './api'
+} from './api.ts'
 
 /** Returns true for General Expense and Receivable Amount (both are Special Debit Accounts). */
 export function isSpecialDebitAccount(
@@ -67,6 +67,22 @@ export function splitAccountsByCategory(accounts: Account[]): {
     regularDebit,
     specialDebit,
   }
+}
+
+/** True if another account in the same Credit/Debit category already uses this name. */
+export function isNameTakenInCategory(
+  existing: Pick<Account, 'id' | 'name' | 'category'>[],
+  wanted: string,
+  category: EntryType,
+  ownId?: string,
+): boolean {
+  const target = wanted.trim().toLowerCase()
+  return existing.some(
+    (account) =>
+      account.id !== ownId &&
+      account.category === category &&
+      account.name.trim().toLowerCase() === target,
+  )
 }
 
 /** Returns true when the selected account ID matches the requested transaction type filter. */

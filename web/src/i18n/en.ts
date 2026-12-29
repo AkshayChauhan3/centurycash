@@ -319,7 +319,7 @@ export const en = {
   'error.ACCOUNT_INACTIVE': 'This account is not in use.',
   'error.ACCOUNT_TYPE_MISMATCH': 'This account belongs to the other category. Choose a matching account.',
   'error.category': 'Choose Debit or Credit.',
-  'error.ACCOUNT_NAME_TAKEN': 'Another account has this name.',
+  'error.ACCOUNT_NAME_TAKEN': 'Another account in this category already has this name.',
   'error.OPENING_BALANCE_LOCKED': 'The opening balance is fixed after a lock.',
   'error.LOCK_MUST_MOVE_FORWARD': 'Choose a date after {date}. Earlier dates are already locked.',
   'error.LOCK_TOTALS_CHANGED': 'An entry was just added or changed. Check the new totals.',

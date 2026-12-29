@@ -1,6 +1,7 @@
 import {
   accountMatchesFilterType,
   filterAccountsByType,
+  isNameTakenInCategory,
   isSpecialDebitAccount,
   splitAccountsByCategory,
 } from './accounts'
@@ -73,4 +74,18 @@ test('accountMatchesFilterType keeps Credit, Debit, and Special Debit Accounts c
   expect(accountMatchesFilterType(sample, GENERAL_EXPENSE_ACCOUNT_ID, 'in')).toBe(false)
   expect(accountMatchesFilterType(sample, RECEIVABLE_ACCOUNT_ID, 'out')).toBe(true)
   expect(accountMatchesFilterType(sample, RECEIVABLE_ACCOUNT_ID, 'in')).toBe(false)
+})
+
+test('isNameTakenInCategory allows the same account name in Credit and Debit, but blocks duplicates in the same entity', () => {
+  // "Cash Sales" exists in Credit ('in') -> allowed in Debit ('out'), blocked in Credit ('in').
+  expect(isNameTakenInCategory(sample, 'Cash Sales', 'out')).toBe(false)
+  expect(isNameTakenInCategory(sample, '  cash sales  ', 'in')).toBe(true)
+  // Editing the same Credit account keeps its own name valid.
+  expect(isNameTakenInCategory(sample, 'Cash Sales', 'in', 'c1')).toBe(false)
+  // "Fuel Expenses" exists in Debit ('out') -> allowed in Credit ('in'), blocked in Debit ('out').
+  expect(isNameTakenInCategory(sample, 'Fuel Expenses', 'in')).toBe(false)
+  expect(isNameTakenInCategory(sample, 'fuel expenses', 'out')).toBe(true)
+  // Special Debit Accounts block duplicate names within Debit ('out'), but not Credit ('in').
+  expect(isNameTakenInCategory(sample, 'General Expense', 'out')).toBe(true)
+  expect(isNameTakenInCategory(sample, 'General Expense', 'in')).toBe(false)
 })
