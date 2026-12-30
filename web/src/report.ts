@@ -18,7 +18,7 @@ export const MAX_EXPORT_PAGES = 50
 export type ReportSummary = {
   debitPaise: number
   creditPaise: number
-  /** Net expense = Debit − Credit. Negative values mean net credit. */
+  /** Net expense = Credit − Debit. Negative values mean debits exceed credits. */
   netExpensePaise: number
   count: number
 }
@@ -27,7 +27,7 @@ export function summarizeReport(totals: Totals): ReportSummary {
   return {
     debitPaise: totals.out_paise,
     creditPaise: totals.in_paise,
-    netExpensePaise: totals.out_paise - totals.in_paise,
+    netExpensePaise: totals.in_paise - totals.out_paise,
     count: totals.count,
   }
 }
@@ -71,20 +71,47 @@ export function groupEntriesByAccount(
     range?: Range
     accountName: (id: string) => string
     accountCategory?: (id: string) => 'in' | 'out' | undefined
+    /** When true, merges distinct Credit/Debit accounts that share the same name under one heading. */
+    mergeByName?: boolean
   },
 ): AccountReportGroup[] {
   const inRange = options.range ? filterEntriesByRange(entries, options.range) : entries
-  const byAccount = new Map<string, { debitEntries: Entry[]; creditEntries: Entry[] }>()
+  const byKey = new Map<
+    string,
+    {
+      accountId: string
+      accountName: string
+      accountCategory?: 'in' | 'out'
+      isSpecialDebit: boolean
+      debitEntries: Entry[]
+      creditEntries: Entry[]
+    }
+  >()
 
   for (const entry of inRange) {
     const id =
       entry.account_id === LEGACY_STANDALONE_ACCOUNT_ID
         ? GENERAL_EXPENSE_ACCOUNT_ID
         : entry.account_id
-    let bucket = byAccount.get(id)
+    const resolvedName = options.accountName(id)
+    const key = options.mergeByName ? resolvedName.trim().toUpperCase() : id
+    const special = id === GENERAL_EXPENSE_ACCOUNT_ID || id === RECEIVABLE_ACCOUNT_ID
+    let bucket = byKey.get(key)
     if (!bucket) {
-      bucket = { debitEntries: [], creditEntries: [] }
-      byAccount.set(id, bucket)
+      bucket = {
+        accountId: options.mergeByName ? key : id,
+        accountName: options.mergeByName ? key : resolvedName,
+        accountCategory: special ? 'out' : options.accountCategory?.(id),
+        isSpecialDebit: special,
+        debitEntries: [],
+        creditEntries: [],
+      }
+      byKey.set(key, bucket)
+    } else if (options.mergeByName) {
+      if (special) bucket.isSpecialDebit = true
+      if (bucket.accountCategory !== (special ? 'out' : options.accountCategory?.(id))) {
+        bucket.accountCategory = undefined
+      }
     }
     if (entry.type === 'out') bucket.debitEntries.push(entry)
     else bucket.creditEntries.push(entry)
@@ -94,7 +121,7 @@ export function groupEntriesByAccount(
     a.date < b.date ? -1 : a.date > b.date ? 1 : a.id.localeCompare(b.id)
 
   const groups: AccountReportGroup[] = []
-  for (const [accountId, bucket] of byAccount) {
+  for (const bucket of byKey.values()) {
     const count = bucket.debitEntries.length + bucket.creditEntries.length
     if (count === 0) continue
 
@@ -105,14 +132,10 @@ export function groupEntriesByAccount(
     const creditTotalPaise = creditEntries.reduce((sum, entry) => sum + entry.amount_paise, 0)
 
     groups.push({
-      accountId,
-      accountName: options.accountName(accountId),
-      accountCategory:
-        accountId === GENERAL_EXPENSE_ACCOUNT_ID || accountId === RECEIVABLE_ACCOUNT_ID
-          ? 'out'
-          : options.accountCategory?.(accountId),
-      isSpecialDebit:
-        accountId === GENERAL_EXPENSE_ACCOUNT_ID || accountId === RECEIVABLE_ACCOUNT_ID,
+      accountId: bucket.accountId,
+      accountName: bucket.accountName,
+      accountCategory: bucket.accountCategory,
+      isSpecialDebit: bucket.isSpecialDebit,
       entries: entriesInAccount,
       debitEntries,
       creditEntries,
@@ -149,7 +172,7 @@ export function summarizeGroups(groups: AccountReportGroup[]): ReportSummary {
   return {
     debitPaise,
     creditPaise,
-    netExpensePaise: debitPaise - creditPaise,
+    netExpensePaise: creditPaise - debitPaise,
     count,
   }
 }

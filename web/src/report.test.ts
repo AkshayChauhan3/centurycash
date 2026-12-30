@@ -32,19 +32,26 @@ const sampleEntries: Entry[] = [
   },
 ]
 
-test('summarizeReport calculates debit, credit, net expense, and count', () => {
+test('summarizeReport calculates debit, credit, net expense (Credit − Debit), and count', () => {
   expect(summarizeReport({ in_paise: 20000, out_paise: 150050, count: 2 })).toEqual({
     debitPaise: 150050,
     creditPaise: 20000,
-    netExpensePaise: 130050,
+    netExpensePaise: -130050,
     count: 2,
   })
-  // Net credit when credits exceed debits.
+  // Positive when credits exceed debits.
   expect(summarizeReport({ in_paise: 50000, out_paise: 10000, count: 3 })).toEqual({
     debitPaise: 10000,
     creditPaise: 50000,
-    netExpensePaise: -40000,
+    netExpensePaise: 40000,
     count: 3,
+  })
+  // Example: 500 − 600 = -100.
+  expect(summarizeReport({ in_paise: 50000, out_paise: 60000, count: 2 })).toEqual({
+    debitPaise: 60000,
+    creditPaise: 50000,
+    netExpensePaise: -10000,
+    count: 2,
   })
   expect(summarizeReport({ in_paise: 0, out_paise: 0, count: 0 })).toEqual({
     debitPaise: 0,
@@ -233,7 +240,7 @@ test('groupEntriesByAccount groups transactions account-wise, filters dates, sep
   expect(summarizeGroups(groups)).toEqual({
     debitPaise: 85000,
     creditPaise: 30000,
-    netExpensePaise: 55000,
+    netExpensePaise: -55000,
     count: 4,
   })
 })
@@ -306,4 +313,23 @@ test('groupEntriesByAccount keeps same-name Credit and Debit accounts strictly s
   })
   expect(groups[1].creditEntries).toHaveLength(0)
   expect(groups[1].debitEntries).toHaveLength(1)
+
+  // With mergeByName: true (PDF export), both appear side by side under a single heading.
+  const merged = groupEntriesByAccount(entries, {
+    range: { start: '2026-12-01', end: '2026-12-31' },
+    accountName: (id) => (id === 'suspense-credit' ? 'SUSPENSE' : 'suspense'),
+    accountCategory: (id) => categories[id],
+    mergeByName: true,
+  })
+  expect(merged).toHaveLength(1)
+  expect(merged[0]).toMatchObject({
+    accountName: 'SUSPENSE',
+    hasBothSides: true,
+    creditTotalPaise: 80000,
+    debitTotalPaise: 40000,
+    netDebitPaise: -40000,
+    count: 3,
+  })
+  expect(merged[0].creditEntries).toHaveLength(2)
+  expect(merged[0].debitEntries).toHaveLength(1)
 })

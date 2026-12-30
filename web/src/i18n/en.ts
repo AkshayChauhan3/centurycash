@@ -102,7 +102,7 @@ export const en = {
   'report.total_debit': 'Total Debit',
   'report.total_credit': 'Total Credit',
   'report.net_expense': 'Net Expense',
-  'report.net_credit_hint': 'Net credit (credits exceed debits)',
+  'report.net_credit_hint': 'Debits exceed credits',
   'report.transactions': 'Transactions',
   'report.export_excel': 'Export Excel',
   'report.export_pdf': 'Export PDF',

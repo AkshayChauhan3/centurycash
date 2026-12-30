@@ -603,14 +603,14 @@ function EntryForm({
             <div className="flex gap-2">
               <input
                 type="text"
-                className="input"
+                className="input uppercase"
                 maxLength={60}
                 autoComplete="off"
-                placeholder={type === 'in' ? 'e.g. Cash Sales' : 'e.g. Fuel Expenses'}
+                placeholder={type === 'in' ? 'e.g. CASH SALES' : 'e.g. FUEL EXPENSES'}
                 aria-label={t(type === 'in' ? 'account.new_credit' : 'account.new_debit')}
                 value={newAccountName}
                 onChange={(event) => {
-                  setNewAccountName(event.target.value)
+                  setNewAccountName(event.target.value.toUpperCase())
                   if (accountCreateError) setAccountCreateError(null)
                 }}
               />

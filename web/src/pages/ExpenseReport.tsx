@@ -24,8 +24,8 @@ import {
 } from '../api'
 import { EntrySheet } from '../components/EntrySheet'
 import { PeriodPicker } from '../components/PeriodPicker'
-import { Empty, Field, Money, Problem, Waiting } from '../components/ui'
-import { chosenRange, formatDay, formatMoment, type Period } from '../format'
+import { Empty, Field, Money, Problem, Sheet, Waiting } from '../components/ui'
+import { chosenRange, formatDay, formatMoment, type Period, today } from '../format'
 import { type Key, useI18n } from '../i18n'
 import {
   exportReportExcel,
@@ -38,6 +38,9 @@ import {
 } from '../report'
 import { useMe } from '../session'
 import { useData } from '../useData'
+
+const FRANCHISES = ['RAOPURA', 'NIZAMPURA'] as const
+type Franchise = (typeof FRANCHISES)[number]
 
 export function ExpenseReportPage() {
   const { t, language } = useI18n()
@@ -85,8 +88,10 @@ export function ExpenseReportPage() {
   const [exporting, setExporting] = useState<'excel' | 'pdf' | null>(null)
   const [exportError, setExportError] = useState<string | null>(null)
   const [truncated, setTruncated] = useState(false)
-  const [printedAt, setPrintedAt] = useState<string | null>(null)
   const [printEntries, setPrintEntries] = useState<Entry[] | null>(null)
+  const [franchiseOpen, setFranchiseOpen] = useState(false)
+  const [franchise, setFranchise] = useState<Franchise>(FRANCHISES[0])
+  const [printFranchise, setPrintFranchise] = useState<Franchise | null>(null)
 
   useEffect(() => {
     setOlder(null)
@@ -133,15 +138,11 @@ export function ExpenseReportPage() {
     range,
     accountName,
     accountCategory,
+    mergeByName: true,
   })
   const pdfSummary = summarizeGroups(pdfGroups)
   const pdfCreditCount = pdfGroups.reduce((sum, group) => sum + group.creditEntries.length, 0)
   const pdfDebitCount = pdfGroups.reduce((sum, group) => sum + group.debitEntries.length, 0)
-  const nameCounts = new Map<string, number>()
-  for (const group of pdfGroups) {
-    const key = group.accountName.trim().toLowerCase()
-    nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1)
-  }
   const isSingleDay = Boolean(range.start && range.end && range.start === range.end)
   const accountGroups = splitAccountsByCategory(accounts.data ?? [])
   const filteredAccounts =
@@ -221,24 +222,27 @@ export function ExpenseReportPage() {
     }
   }
 
-  async function handleExportPdf() {
+  async function runExportPdf(selectedFranchise: Franchise) {
     if (!summary) return
+    setFranchiseOpen(false)
     setExportError(null)
     setExporting('pdf')
     const previousTitle = document.title
     try {
       const allRows = await loadAllForOutput()
+      setPrintFranchise(selectedFranchise)
       setPrintEntries(allRows)
-      setPrintedAt(new Date().toISOString())
-      // Give React a frame to paint any newly fetched rows and timestamp before printing.
+      // Wait for the franchise modal exit transition and newly fetched rows to paint before printing.
+      await new Promise((resolve) => window.setTimeout(resolve, 260))
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      document.title = fileBaseName
+      document.title = `${selectedFranchise.toLowerCase()}-${fileBaseName}`
       window.print()
     } catch {
       setExportError(t('report.export_failed'))
     } finally {
       document.title = previousTitle
       setPrintEntries(null)
+      setPrintFranchise(null)
       setExporting(null)
     }
   }
@@ -272,7 +276,7 @@ export function ExpenseReportPage() {
             type="button"
             className="btn btn-main"
             disabled={!canExport}
-            onClick={handleExportPdf}
+            onClick={() => setFranchiseOpen(true)}
           >
             <FileDown size={18} aria-hidden />
             {exporting === 'pdf' ? t('report.exporting') : t('report.export_pdf')}
@@ -280,31 +284,18 @@ export function ExpenseReportPage() {
         </div>
       </div>
 
-      {/* Print-only compact report heading: details placed beside the title to save vertical space */}
-      <header className="hidden items-end justify-between gap-4 border-b border-line pb-2 print:flex">
-        <div className="min-w-0">
-          <p className="text-[10px] font-medium leading-tight text-muted">{t('app')}</p>
-          <h1 className="text-lg font-semibold leading-tight text-ink">{t('report.title')}</h1>
-        </div>
-        <div className="flex flex-col items-end gap-0.5 text-end text-[11px] leading-tight text-ink">
-          <div className="flex flex-wrap justify-end gap-x-4 gap-y-0.5">
-            <span>
-              <strong>{t('report.ledger')}:</strong> {ledgerLabel}
+      {/* Print-only report heading: flush top-left without CenturyCash, only default date on top-right */}
+      <header className="hidden items-baseline justify-between gap-4 border-b border-control/30 pb-1.5 print:flex">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-2.5">
+          <h1 className="text-[24px] font-semibold leading-tight text-ink">{t('report.title')}</h1>
+          {printFranchise && (
+            <span className="text-[18px] font-bold tracking-wide leading-tight text-accent-text uppercase">
+              {printFranchise}
             </span>
-            <span>
-              <strong>{t('report.period_label')}:</strong> {periodLabel}
-            </span>
-            {userLabel && (
-              <span>
-                <strong>{t('filter.user')}:</strong> {userLabel}
-              </span>
-            )}
-          </div>
-          {printedAt && (
-            <p className="text-[10px] text-muted">
-              {t('report.generated', { when: formatMoment(printedAt, language) })}
-            </p>
           )}
+        </div>
+        <div className="shrink-0 text-end text-[16px] font-medium leading-tight text-ink">
+          {formatDay(range.end || range.start || today(), language)}
         </div>
       </header>
 
@@ -607,47 +598,31 @@ export function ExpenseReportPage() {
 
           {/* Print-only account-wise grouped PDF layout (side-by-side Credit & Debit columns with entry counts) */}
           <div className="hidden print:block">
-            <div className="flex flex-col gap-4">
-              {pdfGroups.map((group) => {
-                const showCategoryBadge =
-                  !group.isSpecialDebit &&
-                  Boolean(group.accountCategory) &&
-                  (nameCounts.get(group.accountName.trim().toLowerCase()) ?? 0) > 1
-                return (
+            <div className="flex flex-col gap-2.5">
+              {pdfGroups.map((group) => (
                 <section
                   key={group.accountId}
-                  className="pdf-account-section overflow-hidden rounded-md border border-line"
+                  className="pdf-account-section overflow-hidden rounded-md border border-control/30"
                 >
-                  <table className="w-full table-fixed border-collapse text-[11px] leading-snug">
+                  <table className="w-full table-fixed border-collapse text-[15px] leading-snug">
                     <thead className="pdf-account-heading border-b border-control/30 bg-sunken">
                       <tr>
-                        <th className="px-3 py-1.5 text-start">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="text-[12px] font-bold tracking-wide text-ink uppercase">
+                        <th className="border-e border-control/30 px-3 py-2 text-end">
+                          <div className="flex flex-wrap items-center justify-end gap-2">
+                            <h2 className="text-[16px] font-bold tracking-wide text-ink uppercase">
                               {group.accountName}
                             </h2>
-                            {group.isSpecialDebit && (
-                              <span className="rounded bg-out-soft px-1.5 py-0.5 text-[9px] font-semibold text-out uppercase">
+                            {group.isSpecialDebit && !group.hasBothSides && (
+                              <span className="rounded bg-out-soft px-1.5 py-0.5 text-[11px] font-semibold text-out uppercase">
                                 {t('account.special_debit')}
-                              </span>
-                            )}
-                            {showCategoryBadge && (
-                              <span
-                                className={`rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase ${
-                                  group.accountCategory === 'in'
-                                    ? 'bg-in-soft text-in'
-                                    : 'bg-out-soft text-out'
-                                }`}
-                              >
-                                {t(group.accountCategory === 'in' ? 'cash_in' : 'cash_out')}
                               </span>
                             )}
                           </div>
                         </th>
-                        <th className="w-32 whitespace-nowrap px-3 py-1.5 text-end font-semibold text-in">
+                        <th className="w-36 whitespace-nowrap border-e border-control/30 px-2.5 py-1.5 text-center text-[15px] font-semibold text-in">
                           {t('report.col_credit')} ({group.creditEntries.length})
                         </th>
-                        <th className="w-32 whitespace-nowrap px-3 py-1.5 text-end font-semibold text-out">
+                        <th className="w-36 whitespace-nowrap px-2.5 py-1.5 text-center text-[15px] font-semibold text-out">
                           {t('report.col_debit')} ({group.debitEntries.length})
                         </th>
                       </tr>
@@ -661,22 +636,22 @@ export function ExpenseReportPage() {
                           t('report.no_description')
                         return (
                           <tr key={entry.id}>
-                            <td className="px-3 py-1 align-top">
+                            <td className="border-e border-control/30 px-3 py-1.5 text-end align-top">
                               <span className="wrap-anywhere text-ink">{desc}</span>
                               {!isSingleDay && (
-                                <span className="ms-2 whitespace-nowrap text-[9.5px] text-muted">
+                                <span className="ms-2 whitespace-nowrap text-[12px] text-muted">
                                   {formatDay(entry.date, language)}
                                 </span>
                               )}
                             </td>
-                            <td className="whitespace-nowrap px-3 py-1 text-end align-top">
+                            <td className="whitespace-nowrap border-e border-control/30 px-3 py-1.5 text-center align-top">
                               {isCredit ? (
                                 <Money paise={entry.amount_paise} className="font-medium text-in" />
                               ) : (
                                 <span className="text-muted">-</span>
                               )}
                             </td>
-                            <td className="whitespace-nowrap px-3 py-1 text-end align-top">
+                            <td className="whitespace-nowrap px-3 py-1.5 text-center align-top">
                               {!isCredit ? (
                                 <Money paise={entry.amount_paise} className="font-medium text-out" />
                               ) : (
@@ -687,60 +662,49 @@ export function ExpenseReportPage() {
                         )
                       })}
                     </tbody>
-                    <tfoot className="pdf-account-footer border-t border-control/40 bg-sunken/70 font-semibold">
+                    <tfoot className="pdf-account-footer border-t border-control/40 bg-sunken/70 text-[15px] font-semibold">
                       <tr>
-                        <td className="px-3 py-1.5 text-ink">{t('report.total')}</td>
-                        <td className="whitespace-nowrap px-3 py-1.5 text-end text-in">
+                        <td className="border-e border-control/30 px-3 py-2 text-end text-ink">
+                          {t('report.total')}
+                        </td>
+                        <td className="whitespace-nowrap border-e border-control/30 px-3 py-2 text-center text-in">
                           <Money paise={group.creditTotalPaise} />
                         </td>
-                        <td className="whitespace-nowrap px-3 py-1.5 text-end text-out">
+                        <td className="whitespace-nowrap px-3 py-2 text-center text-out">
                           <Money paise={group.debitTotalPaise} />
                         </td>
                       </tr>
                     </tfoot>
                   </table>
-
-                  {group.hasBothSides && (
-                    <footer className="pdf-account-footer flex items-center justify-between gap-3 border-t border-line bg-sunken px-3 py-1 text-[10px] font-semibold text-ink">
-                      <span>{t('report.account_total')}</span>
-                      <span className={group.netDebitPaise >= 0 ? 'text-out' : 'text-in'}>
-                        {group.netDebitPaise >= 0
-                          ? t('report.net_debit')
-                          : t('report.net_credit')}
-                        : <Money paise={Math.abs(group.netDebitPaise)} />
-                      </span>
-                    </footer>
-                  )}
                 </section>
-                )
-              })}
+              ))}
 
               {pdfGroups.length > 0 && (
-                <section className="pdf-account-footer rounded-md border border-control/40 bg-sunken px-3 py-2">
-                  <div className="mb-1 flex items-center justify-between border-b border-line pb-1">
-                    <h2 className="text-[11px] font-bold tracking-wide text-ink uppercase">
+                <section className="pdf-account-footer rounded-md border border-control/40 bg-sunken px-3 py-2.5">
+                  <div className="mb-1.5 flex items-center justify-between border-b border-line pb-1">
+                    <h2 className="text-[15px] font-bold tracking-wide text-ink uppercase">
                       {t('report.grand_summary')}
                     </h2>
-                    <span className="text-[10px] text-muted">
+                    <span className="text-[13px] text-muted">
                       {t('entries_count', { count: pdfSummary.count })}
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 gap-3 text-[11px]">
-                    <div>
-                      <p className="text-[9.5px] text-muted">
+                  <div className="grid grid-cols-3 text-[15px]">
+                    <div className="border-e border-control/30 pe-3">
+                      <p className="text-[13px] text-muted">
                         {t('report.total_credit')} ({pdfCreditCount})
                       </p>
-                      <Money paise={pdfSummary.creditPaise} className="font-bold text-in" />
+                      <Money paise={pdfSummary.creditPaise} className="text-[17px] font-bold text-in" />
                     </div>
-                    <div>
-                      <p className="text-[9.5px] text-muted">
+                    <div className="border-e border-control/30 px-3">
+                      <p className="text-[13px] text-muted">
                         {t('report.total_debit')} ({pdfDebitCount})
                       </p>
-                      <Money paise={pdfSummary.debitPaise} className="font-bold text-out" />
+                      <Money paise={pdfSummary.debitPaise} className="text-[17px] font-bold text-out" />
                     </div>
-                    <div className="text-end">
-                      <p className="text-[9.5px] text-muted">{t('report.net_expense')}</p>
-                      <Money paise={pdfSummary.netExpensePaise} className="font-bold text-ink" />
+                    <div className="ps-3 text-end">
+                      <p className="text-[13px] text-muted">{t('report.net_expense')}</p>
+                      <Money paise={pdfSummary.netExpensePaise} className="text-[17px] font-bold text-ink" />
                     </div>
                   </div>
                 </section>
@@ -762,6 +726,46 @@ export function ExpenseReportPage() {
             </button>
           )}
         </div>
+      )}
+
+      {franchiseOpen && (
+        <Sheet title={t('report.title')} onClose={() => setFranchiseOpen(false)}>
+          {(close) => (
+            <form
+              className="flex flex-col gap-4"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void runExportPdf(franchise)
+              }}
+            >
+              <Field label="Franchise">
+                {(input) => (
+                  <select
+                    {...input}
+                    className="input font-semibold"
+                    value={franchise}
+                    onChange={(event) => setFranchise(event.target.value as Franchise)}
+                  >
+                    {FRANCHISES.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+              <div className="flex flex-wrap gap-3">
+                <button type="submit" className="btn btn-main grow">
+                  <FileDown size={18} aria-hidden />
+                  {t('report.export_pdf')}
+                </button>
+                <button type="button" className="btn btn-quiet grow" onClick={close}>
+                  {t('cancel')}
+                </button>
+              </div>
+            </form>
+          )}
+        </Sheet>
       )}
 
       {selected && accounts.data && (

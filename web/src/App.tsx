@@ -125,7 +125,7 @@ function Layout() {
         id="main"
         ref={main}
         tabIndex={-1}
-        className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 pt-4 pb-28 md:px-8 md:py-8 print:max-w-none print:gap-4 print:p-0"
+        className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 pt-4 pb-28 md:px-8 md:py-8 print:max-w-none print:gap-2 print:p-0"
       >
         <Outlet />
       </main>

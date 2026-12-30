@@ -539,11 +539,11 @@ function AccountSheet({
               <input
                 {...input}
                 name="account-name"
-                className="input"
+                className="input uppercase"
                 maxLength={60}
                 autoComplete="off"
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => setName(event.target.value.toUpperCase())}
               />
             )}
           </Field>
