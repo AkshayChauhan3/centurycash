@@ -1,10 +1,5 @@
 import { Link } from 'react-router'
-import {
-  GENERAL_EXPENSE_ACCOUNT_ID,
-  query,
-  RECEIVABLE_ACCOUNT_ID,
-  type Totals,
-} from '../api'
+import { query, type Totals } from '../api'
 import { AddButtons, TotalsRow } from '../components/EntryList'
 import { Balance, Empty, Waiting } from '../components/ui'
 import { periodRange } from '../format'
@@ -18,8 +13,7 @@ export function HomePage() {
   const me = useMe()
   const totals = useData<Totals>(`/entries/totals${query(periodRange('today'))}`)
   const view = useEntries('/entries?limit=5', 'h3', totals.reload)
-  const balances =
-    view.accounts?.filter((row) => !row.system && row.balance_paise !== undefined) ?? []
+  const balances = view.accounts?.filter((row) => row.balance_paise !== undefined) ?? []
 
   if (view.error !== null || !view.entries || !view.accounts) {
     return (
@@ -33,21 +27,6 @@ export function HomePage() {
     <>
       <h1 className="text-2xl font-semibold wrap-anywhere">{me.name}</h1>
       <AddButtons onAdd={view.add} large />
-
-      <div className="grid grid-cols-2 gap-3">
-        <Link
-          to={`/entries${query({ account_id: GENERAL_EXPENSE_ACCOUNT_ID })}`}
-          className="btn btn-quiet"
-        >
-          {t('account.category_general_expense')}
-        </Link>
-        <Link
-          to={`/entries${query({ account_id: RECEIVABLE_ACCOUNT_ID })}`}
-          className="btn btn-quiet"
-        >
-          {t('account.category_receivable')}
-        </Link>
-      </div>
 
       {totals.data && (
         <section className="panel flex flex-col gap-3 p-4">

@@ -153,16 +153,16 @@
   }
 }
 
-/* Crisp, dense vector PDF / print output for the Expense Ledger Report. */
+/* Crisp, compact vector PDF / print output for the Expense Ledger Report. */
 @page {
   size: A4 portrait;
-  margin: 4mm;
+  margin: 3.5mm;
 }
 @media print {
   body {
     background: #ffffff;
-    font-size: 15px;
-    line-height: 1.32;
+    font-size: 12px;
+    line-height: 1.25;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
@@ -183,6 +183,10 @@
     page-break-inside: avoid;
   }
   [role='status'],
+  iframe#nl-badge-frame,
+  #nl-badge-frame,
+  [id^='nl-badge'],
+  [class^='nl-badge'],
   [data-netlify-badge],
   .netlify-badge,
   #netlify-badge,
@@ -192,5 +196,6 @@
   [id*='netlify'] {
     display: none !important;
     visibility: hidden !important;
+    opacity: 0 !important;
   }
 }

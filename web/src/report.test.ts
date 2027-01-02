@@ -96,7 +96,7 @@ test('buildExcelRows places debit and credit in separate numeric columns with ma
       generated: 'Generated on 25 Dec 2026',
       totalDebit: 'Total Debit',
       totalCredit: 'Total Credit',
-      netExpense: 'Net Expense',
+      netExpense: 'Carry Forward Balance',
       transactions: 'Transactions',
       colDate: 'Date',
       colLedger: 'Ledger',

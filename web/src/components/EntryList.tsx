@@ -76,16 +76,6 @@ export function EntryList({
                     <span className="min-w-0 grow">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="font-medium wrap-anywhere">{title}</span>
-                        {isGeneral && (
-                          <span className="rounded-full bg-out-soft px-2 py-0.5 text-xs font-medium text-out">
-                            {t('account.special_debit')}
-                          </span>
-                        )}
-                        {isReceivable && (
-                          <span className="rounded-full bg-out-soft px-2 py-0.5 text-xs font-medium text-out">
-                            {t('account.special_debit')}
-                          </span>
-                        )}
                       </span>
                       {description && (
                         <span className="line-clamp-1 text-sm wrap-anywhere text-ink/80">

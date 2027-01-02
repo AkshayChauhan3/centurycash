@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Field, focusFirstMistake, Problem } from '../components/ui'
 import { type Key, useI18n } from '../i18n'
@@ -8,6 +9,7 @@ export function LoginPage() {
   const { login } = useSession()
   const [username, setUsername] = useState('')
   const [secret, setSecret] = useState('')
+  const [showSecret, setShowSecret] = useState(false)
   const [tried, setTried] = useState(false)
   const [refused, setRefused] = useState<Key | null>(null)
   const [error, setError] = useState<unknown>(null)
@@ -62,15 +64,26 @@ export function LoginPage() {
           error={tried && !secret ? t('error.required') : undefined}
         >
           {(input) => (
-            <input
-              {...input}
-              name="password"
-              type="password"
-              className="input"
-              autoComplete="current-password"
-              value={secret}
-              onChange={(event) => setSecret(event.target.value)}
-            />
+            <div className="relative">
+              <input
+                {...input}
+                name="password"
+                type={showSecret ? 'text' : 'password'}
+                className="input pe-11"
+                autoComplete="current-password"
+                value={secret}
+                onChange={(event) => setSecret(event.target.value)}
+              />
+              <button
+                type="button"
+                aria-label={showSecret ? 'Hide password' : 'Show password'}
+                aria-pressed={showSecret}
+                className="absolute inset-y-0 end-0 grid w-11 place-items-center rounded-e-lg text-muted hover:text-ink"
+                onClick={() => setShowSecret((prev) => !prev)}
+              >
+                {showSecret ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+              </button>
+            </div>
           )}
         </Field>
         {refused && <Problem>{t(refused)}</Problem>}

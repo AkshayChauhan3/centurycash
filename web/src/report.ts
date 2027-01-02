@@ -18,7 +18,7 @@ export const MAX_EXPORT_PAGES = 50
 export type ReportSummary = {
   debitPaise: number
   creditPaise: number
-  /** Net expense = Credit − Debit. Negative values mean debits exceed credits. */
+  /** Carry Forward Balance = Credit − Debit. Negative values mean debits exceed credits. */
   netExpensePaise: number
   count: number
 }

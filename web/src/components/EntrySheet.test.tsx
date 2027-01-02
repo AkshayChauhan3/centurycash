@@ -216,7 +216,7 @@ test('clears unlocked account selection after save when multiple Credit accounts
   expect(screen.getByRole('dialog').hasAttribute('open')).toBe(true)
 })
 
-test('Debit EntrySheet dropdown includes Special Debit Accounts (General Expense & Receivable Amount)', () => {
+test('Debit EntrySheet dropdown includes General Expense and Receivable Amount as ordinary Debit accounts', () => {
   render(
     <I18nProvider>
       <ToastProvider>
@@ -235,7 +235,7 @@ test('Debit EntrySheet dropdown includes Special Debit Accounts (General Expense
 
   const options = screen.getAllByRole('option').map((o) => o.textContent)
   expect(options).toContain('Shop Rent')
-  expect(options).toContain('General Expense (Special Debit)')
-  expect(options).toContain('Receivable Amount (Special Debit)')
+  expect(options).toContain('General Expense')
+  expect(options).toContain('Receivable Amount')
   expect(options).not.toContain('Cash Sales')
 })

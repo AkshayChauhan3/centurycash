@@ -84,18 +84,12 @@ export function EntrySheet({
   const rawStartAccount = 'entry' in target ? target.entry.account_id : target.accountId
   const startAccountId =
     rawStartAccount === LEGACY_STANDALONE_ACCOUNT_ID ? GENERAL_EXPENSE_ACCOUNT_ID : rawStartAccount
-  const lockedAccount = Boolean(
-    target.lockedAccount || (entry && isSpecialAccount(entry.account_id)),
-  )
+  const lockedAccount = Boolean(target.lockedAccount)
   const defaultDate = 'entry' in target ? target.entry.date : target.defaultDate ?? today()
 
   const title = entry
     ? t('entry.edit')
-    : startAccountId === GENERAL_EXPENSE_ACCOUNT_ID
-      ? t('account.add_general_expense')
-      : startAccountId === RECEIVABLE_ACCOUNT_ID
-        ? t('account.add_receivable')
-        : t(type === 'in' ? 'entry.add_in' : 'entry.add_out')
+    : t(type === 'in' ? 'entry.add_in' : 'entry.add_out')
 
   const account = entry ? accounts.find((row) => row.id === entry.account_id) : undefined
   const locked = !!entry && !!account?.locked_through && entry.date <= account.locked_through
@@ -498,9 +492,7 @@ function EntryForm({
       onDone(null)
     })
 
-  const badgeText = isSpecialAccount(accountId)
-    ? t('account.special_debit')
-    : t(type === 'in' ? 'cash_in' : 'cash_out')
+  const badgeText = t(type === 'in' ? 'cash_in' : 'cash_out')
 
   return (
     <form onSubmit={save} noValidate className="flex flex-col gap-4">
@@ -584,9 +576,7 @@ function EntryForm({
               </option>
               {dropdownAccounts.map((row) => (
                 <option key={row.id} value={row.id}>
-                  {isSpecialAccount(row.id)
-                    ? `${row.name} (${t('account.special_debit')})`
-                    : row.name}
+                  {row.name}
                 </option>
               ))}
             </>

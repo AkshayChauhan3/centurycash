@@ -284,17 +284,17 @@ export function ExpenseReportPage() {
         </div>
       </div>
 
-      {/* Print-only report heading: flush top-left without CenturyCash, only default date on top-right */}
-      <header className="hidden items-baseline justify-between gap-4 border-b border-control/30 pb-1.5 print:flex">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-2.5">
-          <h1 className="text-[24px] font-semibold leading-tight text-ink">{t('report.title')}</h1>
+      {/* Print-only report heading: compact flush top-left, only default date on top-right */}
+      <header className="hidden items-baseline justify-between gap-4 border-b border-control/30 pb-1 print:flex">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-2">
+          <h1 className="text-[19px] font-semibold leading-tight text-ink">{t('report.title')}</h1>
           {printFranchise && (
-            <span className="text-[18px] font-bold tracking-wide leading-tight text-accent-text uppercase">
+            <span className="text-[14px] font-bold tracking-wide leading-tight text-accent-text uppercase">
               {printFranchise}
             </span>
           )}
         </div>
-        <div className="shrink-0 text-end text-[16px] font-medium leading-tight text-ink">
+        <div className="shrink-0 text-end text-[13px] font-medium leading-tight text-ink">
           {formatDay(range.end || range.start || today(), language)}
         </div>
       </header>
@@ -338,28 +338,20 @@ export function ExpenseReportPage() {
                 {filteredAccounts ? (
                   filteredAccounts.map((row) => (
                     <option key={row.id} value={row.id}>
-                      {row.id === GENERAL_EXPENSE_ACCOUNT_ID
-                        ? `${t('account.category_general_expense')} (${t('account.special_debit')})`
-                        : row.id === RECEIVABLE_ACCOUNT_ID
-                          ? `${t('account.category_receivable')} (${t('account.special_debit')})`
-                          : row.name}
+                      {row.name}
                     </option>
                   ))
                 ) : (
                   <>
-                    <optgroup label={t('account.category_debit')}>
-                      {accountGroups.regularDebit.map((row) => (
-                        <option key={row.id} value={row.id}>
-                          {row.name}
-                        </option>
-                      ))}
-                      <option value={GENERAL_EXPENSE_ACCOUNT_ID}>
-                        {t('account.category_general_expense')} ({t('account.special_debit')})
-                      </option>
-                      <option value={RECEIVABLE_ACCOUNT_ID}>
-                        {t('account.category_receivable')} ({t('account.special_debit')})
-                      </option>
-                    </optgroup>
+                    {accountGroups.debit.length > 0 && (
+                      <optgroup label={t('account.category_debit')}>
+                        {accountGroups.debit.map((row) => (
+                          <option key={row.id} value={row.id}>
+                            {row.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                     {accountGroups.credit.length > 0 && (
                       <optgroup label={t('account.category_credit')}>
                         {accountGroups.credit.map((row) => (
@@ -528,7 +520,7 @@ export function ExpenseReportPage() {
                             entry.account_id === LEGACY_STANDALONE_ACCOUNT_ID ||
                             entry.account_id === RECEIVABLE_ACCOUNT_ID ? (
                               <span className="rounded-full bg-out-soft px-2 py-0.5 text-xs font-semibold text-out">
-                                {t('account.special_debit')}
+                                {t('cash_out')}
                               </span>
                             ) : (
                               (() => {
@@ -596,33 +588,26 @@ export function ExpenseReportPage() {
             </div>
           </section>
 
-          {/* Print-only account-wise grouped PDF layout (side-by-side Credit & Debit columns with entry counts) */}
+          {/* Print-only account-wise grouped PDF layout (compact print-friendly spacing & fonts) */}
           <div className="hidden print:block">
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-1.5">
               {pdfGroups.map((group) => (
                 <section
                   key={group.accountId}
-                  className="pdf-account-section overflow-hidden rounded-md border border-control/30"
+                  className="pdf-account-section overflow-hidden rounded border border-control/30"
                 >
-                  <table className="w-full table-fixed border-collapse text-[15px] leading-snug">
+                  <table className="w-full table-fixed border-collapse text-[12px] leading-snug">
                     <thead className="pdf-account-heading border-b border-control/30 bg-sunken">
                       <tr>
-                        <th className="border-e border-control/30 px-3 py-2 text-end">
-                          <div className="flex flex-wrap items-center justify-end gap-2">
-                            <h2 className="text-[16px] font-bold tracking-wide text-ink uppercase">
-                              {group.accountName}
-                            </h2>
-                            {group.isSpecialDebit && !group.hasBothSides && (
-                              <span className="rounded bg-out-soft px-1.5 py-0.5 text-[11px] font-semibold text-out uppercase">
-                                {t('account.special_debit')}
-                              </span>
-                            )}
-                          </div>
+                        <th className="border-e border-control/30 px-2.5 py-1 text-end">
+                          <h2 className="text-[13px] font-bold tracking-wide text-ink uppercase">
+                            {group.accountName}
+                          </h2>
                         </th>
-                        <th className="w-36 whitespace-nowrap border-e border-control/30 px-2.5 py-1.5 text-center text-[15px] font-semibold text-in">
+                        <th className="w-28 whitespace-nowrap border-e border-control/30 px-2 py-1 text-center text-[12px] font-semibold text-in">
                           {t('report.col_credit')} ({group.creditEntries.length})
                         </th>
-                        <th className="w-36 whitespace-nowrap px-2.5 py-1.5 text-center text-[15px] font-semibold text-out">
+                        <th className="w-28 whitespace-nowrap px-2 py-1 text-center text-[12px] font-semibold text-out">
                           {t('report.col_debit')} ({group.debitEntries.length})
                         </th>
                       </tr>
@@ -636,22 +621,22 @@ export function ExpenseReportPage() {
                           t('report.no_description')
                         return (
                           <tr key={entry.id}>
-                            <td className="border-e border-control/30 px-3 py-1.5 text-end align-top">
+                            <td className="border-e border-control/30 px-2.5 py-1 text-end align-top">
                               <span className="wrap-anywhere text-ink">{desc}</span>
                               {!isSingleDay && (
-                                <span className="ms-2 whitespace-nowrap text-[12px] text-muted">
+                                <span className="ms-1.5 whitespace-nowrap text-[10px] text-muted">
                                   {formatDay(entry.date, language)}
                                 </span>
                               )}
                             </td>
-                            <td className="whitespace-nowrap border-e border-control/30 px-3 py-1.5 text-center align-top">
+                            <td className="whitespace-nowrap border-e border-control/30 px-2 py-1 text-center align-top">
                               {isCredit ? (
                                 <Money paise={entry.amount_paise} className="font-medium text-in" />
                               ) : (
                                 <span className="text-muted">-</span>
                               )}
                             </td>
-                            <td className="whitespace-nowrap px-3 py-1.5 text-center align-top">
+                            <td className="whitespace-nowrap px-2 py-1 text-center align-top">
                               {!isCredit ? (
                                 <Money paise={entry.amount_paise} className="font-medium text-out" />
                               ) : (
@@ -662,15 +647,15 @@ export function ExpenseReportPage() {
                         )
                       })}
                     </tbody>
-                    <tfoot className="pdf-account-footer border-t border-control/40 bg-sunken/70 text-[15px] font-semibold">
+                    <tfoot className="pdf-account-footer border-t border-control/40 bg-sunken/70 text-[12px] font-semibold">
                       <tr>
-                        <td className="border-e border-control/30 px-3 py-2 text-end text-ink">
+                        <td className="border-e border-control/30 px-2.5 py-1 text-end text-ink">
                           {t('report.total')}
                         </td>
-                        <td className="whitespace-nowrap border-e border-control/30 px-3 py-2 text-center text-in">
+                        <td className="whitespace-nowrap border-e border-control/30 px-2 py-1 text-center text-in">
                           <Money paise={group.creditTotalPaise} />
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-center text-out">
+                        <td className="whitespace-nowrap px-2 py-1 text-center text-out">
                           <Money paise={group.debitTotalPaise} />
                         </td>
                       </tr>
@@ -680,31 +665,31 @@ export function ExpenseReportPage() {
               ))}
 
               {pdfGroups.length > 0 && (
-                <section className="pdf-account-footer rounded-md border border-control/40 bg-sunken px-3 py-2.5">
-                  <div className="mb-1.5 flex items-center justify-between border-b border-line pb-1">
-                    <h2 className="text-[15px] font-bold tracking-wide text-ink uppercase">
+                <section className="pdf-account-footer rounded border border-control/40 bg-sunken px-2.5 py-1.5">
+                  <div className="mb-1 flex items-center justify-between border-b border-line pb-0.5">
+                    <h2 className="text-[12px] font-bold tracking-wide text-ink uppercase">
                       {t('report.grand_summary')}
                     </h2>
-                    <span className="text-[13px] text-muted">
+                    <span className="text-[11px] text-muted">
                       {t('entries_count', { count: pdfSummary.count })}
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 text-[15px]">
-                    <div className="border-e border-control/30 pe-3">
-                      <p className="text-[13px] text-muted">
+                  <div className="grid grid-cols-3 text-[12px]">
+                    <div className="border-e border-control/30 pe-2.5">
+                      <p className="text-[11px] text-muted">
                         {t('report.total_credit')} ({pdfCreditCount})
                       </p>
-                      <Money paise={pdfSummary.creditPaise} className="text-[17px] font-bold text-in" />
+                      <Money paise={pdfSummary.creditPaise} className="text-[14px] font-bold text-in" />
                     </div>
-                    <div className="border-e border-control/30 px-3">
-                      <p className="text-[13px] text-muted">
+                    <div className="border-e border-control/30 px-2.5">
+                      <p className="text-[11px] text-muted">
                         {t('report.total_debit')} ({pdfDebitCount})
                       </p>
-                      <Money paise={pdfSummary.debitPaise} className="text-[17px] font-bold text-out" />
+                      <Money paise={pdfSummary.debitPaise} className="text-[14px] font-bold text-out" />
                     </div>
-                    <div className="ps-3 text-end">
-                      <p className="text-[13px] text-muted">{t('report.net_expense')}</p>
-                      <Money paise={pdfSummary.netExpensePaise} className="text-[17px] font-bold text-ink" />
+                    <div className="ps-2.5 text-end">
+                      <p className="text-[11px] text-muted">{t('report.net_expense')}</p>
+                      <Money paise={pdfSummary.netExpensePaise} className="text-[14px] font-bold text-ink" />
                     </div>
                   </div>
                 </section>

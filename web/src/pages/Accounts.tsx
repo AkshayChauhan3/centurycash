@@ -3,10 +3,8 @@ import {
   ArrowUpRight,
   FileSpreadsheet,
   Lock,
-  NotebookText,
   Pencil,
   Plus,
-  Scale,
   Trash2,
 } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
@@ -64,18 +62,14 @@ export function AccountsPage() {
   const [tab, setTab] = useState<CategoryTab>('all')
 
   const groups = splitAccountsByCategory(data ?? [])
-  const specialAccounts = groups.specialDebit
-  const generalExp = specialAccounts.find((a) => a.id === GENERAL_EXPENSE_ACCOUNT_ID)
-  const receivable = specialAccounts.find((a) => a.id === RECEIVABLE_ACCOUNT_ID)
-  const showSpecial = tab === 'all' || tab === 'out'
   const visible =
     tab === 'in'
       ? groups.credit
       : tab === 'out'
-        ? groups.regularDebit
-        : [...groups.credit, ...groups.regularDebit]
-  const totalCount = groups.credit.length + groups.regularDebit.length + 2
-  const debitCount = groups.regularDebit.length + 2
+        ? groups.debit
+        : [...groups.credit, ...groups.debit]
+  const totalCount = groups.credit.length + groups.debit.length
+  const debitCount = groups.debit.length
 
   const addButtons = (
     <div className="flex flex-wrap gap-2">
@@ -140,116 +134,6 @@ export function AccountsPage() {
         <Waiting error={error} retry={reload} />
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
-          {showSpecial && (
-            <>
-              <li className="panel flex min-w-0 flex-col gap-4 border-out/30 bg-out-soft/20 p-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-lg font-semibold">
-                        <Link
-                          to={`/entries?account_id=${GENERAL_EXPENSE_ACCOUNT_ID}`}
-                          className="underline decoration-line underline-offset-4 hover:decoration-out"
-                        >
-                          {t('account.category_general_expense')}
-                        </Link>
-                      </h2>
-                      <span className="rounded-full bg-out-soft px-2 py-0.5 text-xs font-semibold text-out">
-                        {t('account.special_debit')}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm text-muted">{t('account.general_expense_hint')}</p>
-                  </div>
-                  <Money
-                    paise={Math.abs(generalExp?.balance_paise ?? 0)}
-                    className="shrink-0 text-xl font-semibold text-out"
-                  />
-                </div>
-                <div className="mt-auto flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-out grow"
-                    onClick={() =>
-                      setOpen({
-                        kind: 'entry',
-                        type: 'out',
-                        accountId: GENERAL_EXPENSE_ACCOUNT_ID,
-                        lockedAccount: true,
-                      })
-                    }
-                  >
-                    <ArrowUpRight size={18} aria-hidden />
-                    {t('account.add_general_expense')}
-                  </button>
-                  <Link
-                    to={`/entries?account_id=${GENERAL_EXPENSE_ACCOUNT_ID}`}
-                    className="btn btn-quiet grow"
-                  >
-                    <NotebookText size={18} aria-hidden />
-                    {t('account.view_ledger')}
-                  </Link>
-                  <Link to={`/reports?account_id=${GENERAL_EXPENSE_ACCOUNT_ID}`} className="btn btn-quiet grow">
-                    <FileSpreadsheet size={18} aria-hidden />
-                    {t('account.view_report')}
-                  </Link>
-                </div>
-              </li>
-
-              <li className="panel flex min-w-0 flex-col gap-4 border-accent/30 bg-accent-soft/20 p-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-lg font-semibold">
-                        <Link
-                          to={`/entries?account_id=${RECEIVABLE_ACCOUNT_ID}`}
-                          className="underline decoration-line underline-offset-4 hover:decoration-accent"
-                        >
-                          {t('account.category_receivable')}
-                        </Link>
-                      </h2>
-                      <span className="rounded-full bg-out-soft px-2 py-0.5 text-xs font-semibold text-out">
-                        {t('account.special_debit')}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm text-muted">{t('account.receivable_hint')}</p>
-                  </div>
-                  <Money
-                    paise={Math.abs(receivable?.balance_paise ?? 0)}
-                    className="shrink-0 text-xl font-semibold text-accent-text"
-                  />
-                </div>
-                <div className="mt-auto flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-main grow"
-                    onClick={() =>
-                      setOpen({
-                        kind: 'entry',
-                        type: 'out',
-                        accountId: RECEIVABLE_ACCOUNT_ID,
-                        lockedAccount: true,
-                      })
-                    }
-                  >
-                    <Scale size={18} aria-hidden />
-                    {t('account.add_receivable')}
-                  </button>
-                  <Link
-                    to={`/entries?account_id=${RECEIVABLE_ACCOUNT_ID}`}
-                    className="btn btn-quiet grow"
-                  >
-                    <NotebookText size={18} aria-hidden />
-                    {t('account.view_ledger')}
-                  </Link>
-                  <Link to={`/reports?account_id=${RECEIVABLE_ACCOUNT_ID}`} className="btn btn-quiet grow">
-                    <FileSpreadsheet size={18} aria-hidden />
-                    {t('account.view_report')}
-                  </Link>
-                </div>
-              </li>
-            </>
-          )}
-
           {visible.map((row) => {
             const isCredit = row.category === 'in'
             const EntryIcon = isCredit ? ArrowDownLeft : ArrowUpRight

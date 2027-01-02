@@ -211,28 +211,20 @@ export function EntriesPage() {
                 {visibleAccountOptions ? (
                   visibleAccountOptions.map((row) => (
                     <option key={row.id} value={row.id}>
-                      {row.id === GENERAL_EXPENSE_ACCOUNT_ID
-                        ? `${t('account.category_general_expense')} (${t('account.special_debit')})`
-                        : row.id === RECEIVABLE_ACCOUNT_ID
-                          ? `${t('account.category_receivable')} (${t('account.special_debit')})`
-                          : row.name}
+                      {row.name}
                     </option>
                   ))
                 ) : (
                   <>
-                    <optgroup label={t('account.category_debit')}>
-                      {accountGroups.regularDebit.map((row) => (
-                        <option key={row.id} value={row.id}>
-                          {row.name}
-                        </option>
-                      ))}
-                      <option value={GENERAL_EXPENSE_ACCOUNT_ID}>
-                        {t('account.category_general_expense')} ({t('account.special_debit')})
-                      </option>
-                      <option value={RECEIVABLE_ACCOUNT_ID}>
-                        {t('account.category_receivable')} ({t('account.special_debit')})
-                      </option>
-                    </optgroup>
+                    {accountGroups.debit.length > 0 && (
+                      <optgroup label={t('account.category_debit')}>
+                        {accountGroups.debit.map((row) => (
+                          <option key={row.id} value={row.id}>
+                            {row.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
                     {accountGroups.credit.length > 0 && (
                       <optgroup label={t('account.category_credit')}>
                         {accountGroups.credit.map((row) => (
